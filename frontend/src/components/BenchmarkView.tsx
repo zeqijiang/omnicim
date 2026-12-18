@@ -15,6 +15,20 @@ export function BenchmarkView({ summary }: BenchmarkViewProps) {
 
   return (
     <div className="space-y-5">
+      <div className="surface-card rounded-2xl p-5 space-y-2">
+        <div className="text-xs font-bold uppercase tracking-wider text-[var(--accent-sky)]">
+          为什么不直接用普通 ChatGPT 算建筑节能？
+        </div>
+        <h2 className="text-base font-extrabold text-[var(--text-primary)]">
+          我们在全国 5 大气候区故意埋了 4 类真实工程陷阱，做了三组硬核盲测对比
+        </h2>
+        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          真实项目里，图纸经常缺隔热参数、地图多边形画歪、或者甲方给的预算根本不够。普通 AI 拍脑袋估算成功率只有{" "}
+          <strong>33.3%</strong> 且无法核对真假；直接串软件但不做纠错的流水线一遇报错就崩（成功率仅{" "}
+          <strong>16.7%</strong>）；而带自动修复与数学验算锁的 <strong>OmniCIM 达到 100.0% 全部通关</strong>。
+        </p>
+      </div>
+
       <div className="surface-card rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
