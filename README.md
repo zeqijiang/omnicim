@@ -1,0 +1,47 @@
+# OmniCIM
+
+**Closed-loop AI Agent coupling BIM (Revit 2024 / IFC4), GIS (QGIS 4.4), and MATLAB (R2025b Global Optimization Toolbox) for sustainable building & site design.**
+
+## 为什么做 OmniCIM？
+在建筑与城市协同设计（CIM）中，**BIM 只管单体构件**、**GIS 只管场地环境**、**性能与成本寻优依赖 MATLAB 数值模型**，三套重型软件割裂且大模型极易产生空间/物理数值幻觉。
+
+**OmniCIM** 采用 **“3 份强类型 JSON 契约解耦 + 无头三引擎 + 轻量 Revit 2024 回写桥接 + 确定性自修复状态机”** 架构，打通从自然语言设计目标到真实工程参数回写的全闭环：
+
+```text
+Natural Language Goal
+   └─▶ Finite-State Agent (Parse → BIM → GIS → MATLAB → Verify/Self-Heal → Grounded Report)
+         ├─▶ BIM Engine   : IfcOpenShell (IFC2x3/IFC4 解析 + 缺失热工 Pset 自动补全 + Revit ElementId 映射)
+         ├─▶ GIS Engine   : QGIS 4.4 CLI (native:fixgeometries + native:reprojectlayer + 四立面遮挡角 & 红线退距)
+         ├─▶ Opt Engine   : MATLAB R2025b (gamultiobj 多目标 Pareto 前沿 + Monte Carlo 鲁棒性仿真)
+         └─▶ Revit Bridge : revit_patch.json → Revit 2024 原子事务按 ElementId 高亮并写回最优参数
+```
+
+## 核心工程亮点
+- **4 类确定性工程自修复（Self-Heal）**：
+  1. IFC 缺失热工属性（`ThermalTransmittance` / `SHGC` / `OverhangDepthM`）自动按 GB 55015 气候区补全并标注；
+  2. GIS 几何自相交拓扑错误自动触发 `QGIS native:fixgeometries` 修复；
+  3. WGS84 经纬度未投影图层自动识别并调用 `QGIS native:reprojectlayer` 转为当地 UTM 投影坐标系；
+  4. MATLAB 严苛预算无可行解（Infeasible）自动松弛冲突约束重算并记录权衡依据；
+- **防幻觉硬校验门禁（Groundedness Gate）**：代码级逐项核对报告中的所有核心工程指标必须 100% 溯源三引擎真实 JSON 输出。
+- **交互式 Web 决策看板**：支持场地建筑/红线交互地图、可点击选型的 Pareto 前沿曲线、600 次 Monte Carlo 分布统计、Agent 轨迹回放、以及**针对任意选中 Pareto 解动态生成并下载 `revit_patch.json`**。
+- **自动化评测基准（`OmniCIM-Bench`）**：覆盖 5 大中国热工气候区与 4 类注入故障，量化对比基线与完整自修复闭环的成功率、自愈率与节能收益。
+
+## 快速开始
+
+```powershell
+# 1. 创建 Python 3.12 环境并安装依赖
+uv venv --python 3.12
+uv pip install -e ".[dev]"
+
+# 2. 运行 CLI 端到端闭环（示范教学楼 + 西安场地）
+.\.venv\Scripts\python.exe -m cimopt.cli --provider mock
+
+# 3. 运行故障注入自修复验证（缺失热工 Pset + 自相交拓扑 + WGS84 未投影）
+.\.venv\Scripts\python.exe -m cimopt.cli --fault-test --provider mock
+
+# 4. 启动交互式 Web 决策看板（默认 http://127.0.0.1:8000）
+.\.venv\Scripts\python.exe -m cimopt.api.server
+
+# 5. 运行 OmniCIM-Bench 自动化对比评测
+.\.venv\Scripts\python.exe eval/run_benchmark.py --mode quick
+```
