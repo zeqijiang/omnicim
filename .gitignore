@@ -19,6 +19,7 @@ uploads/
 eval/results/bench_*/
 frontend/node_modules/
 frontend/dist/
+frontend/*.tsbuildinfo
 *.log
 *.mat
 *.asv

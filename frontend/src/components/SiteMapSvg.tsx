@@ -124,17 +124,17 @@ export function SiteMapSvg({ site, buildings, parcel, height = 320 }: SiteMapSvg
                     y={(cy - 3).toFixed(1)}
                     textAnchor="middle"
                     fill="var(--text-primary)"
-                    fontSize={9.5}
+                    fontSize={isTarget ? 9.5 : 8}
                     fontWeight={isTarget ? 700 : 600}
                   >
                     {shortLabel}
                   </text>
                   <text
                     x={cx.toFixed(1)}
-                    y={(cy + 9).toFixed(1)}
+                    y={(cy + 8).toFixed(1)}
                     textAnchor="middle"
                     fill="var(--text-secondary)"
-                    fontSize={9.5}
+                    fontSize={8.5}
                   >
                     {h}m
                   </text>
