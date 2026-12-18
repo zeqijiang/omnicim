@@ -103,7 +103,7 @@ class CIMOptStateMachine:
             )
         )
 
-        # State 4: MATLAB_OPTIMIZE (+ Infeasible constraint-relaxation self-heal)
+        # State 4: MATLAB_OPTIMIZE (+ Dual Root-Cause Infeasible Self-Heal: Budget Bottleneck vs Physics Ceiling)
         t0 = time.perf_counter()
         active_constraints = constraints.model_copy(deep=True)
         opt = run_matlab_optimization(
@@ -117,13 +117,32 @@ class CIMOptStateMachine:
         attempt = 0
         while not opt.feasible and attempt < self.config.max_repair_retries:
             attempt += 1
-            old_budget = active_constraints.max_incremental_cost_cny_m2
-            new_budget = round(old_budget * 1.25, 1)
-            active_constraints.max_incremental_cost_cny_m2 = new_budget
-            note = (
-                f"Attempt {attempt}: infeasible under budget {old_budget} CNY/m2 for "
-                f"{active_constraints.target_energy_saving_pct}% saving -> relaxed budget to {new_budget} CNY/m2"
-            )
+            max_achievable_saving = max((s.energy_saving_pct for s in opt.pareto_front), default=0.0)
+            min_cost_on_front = min((s.incremental_cost_cny_m2 for s in opt.pareto_front), default=0.0)
+
+            if max_achievable_saving < active_constraints.target_energy_saving_pct:
+                # Root Cause A: Passive envelope physics ceiling in mild / cooling-dominated climate zone
+                old_target = active_constraints.target_energy_saving_pct
+                new_target = max(1.0, round(max_achievable_saving * 0.90, 1))
+                active_constraints.target_energy_saving_pct = new_target
+                if active_constraints.max_incremental_cost_cny_m2 < min_cost_on_front:
+                    old_bud = active_constraints.max_incremental_cost_cny_m2
+                    active_constraints.max_incremental_cost_cny_m2 = round(max(old_bud * 1.25, min_cost_on_front * 1.15), 1)
+                note = (
+                    f"Attempt {attempt} [Physics Ceiling]: climate '{site.climate_zone}' passive envelope max saving "
+                    f"is {max_achievable_saving:.2f}% (< target {old_target:.1f}%) -> adjusted target to {new_target:.1f}% "
+                    f"(budget cap {active_constraints.max_incremental_cost_cny_m2} CNY/m2; active HVAC/PV advised for further saving)"
+                )
+            else:
+                # Root Cause B: Budget cap bottleneck
+                old_budget = active_constraints.max_incremental_cost_cny_m2
+                new_budget = round(old_budget * 1.30, 1)
+                active_constraints.max_incremental_cost_cny_m2 = new_budget
+                note = (
+                    f"Attempt {attempt} [Budget Bottleneck]: infeasible under {old_budget} CNY/m2 for "
+                    f"{active_constraints.target_energy_saving_pct:.1f}% saving -> relaxed budget to {new_budget} CNY/m2"
+                )
+
             relaxed_notes.append(note)
             opt = run_matlab_optimization(
                 bim=bim,

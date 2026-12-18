@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OmniCIM — BIM + GIS + MATLAB 闭环决策看板</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">OC</div>
+        <div>
+          <h1>OmniCIM <span class="badge-sub">BIM × GIS × MATLAB</span></h1>
+          <p class="subtitle">Revit/IFC4 · QGIS 4.4 · MATLAB R2025b 闭环建筑性能优化智能体</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <label class="select-wrap">
+          <span>运行记录</span>
+          <select id="runSelect"></select>
+        </label>
+        <button id="toggleNewRunBtn" class="btn btn-primary">+ 发起新优化任务</button>
+        <button id="downloadPatchBtn" class="btn btn-accent">导出 Revit Patch</button>
+      </div>
+    </header>
+
+    <section id="newRunDrawer" class="drawer hidden">
+      <div class="drawer-grid">
+        <div class="field grow">
+          <label for="promptInput">自然语言设计 / 改造需求</label>
+          <input id="promptInput" type="text"
+            value="针对西安校园教学楼，在增量改造成本不超过260元/m2的前提下，结合周边建筑遮挡优化各朝向窗墙比、保温与外遮阳，目标综合节能15%以上。" />
+        </div>
+        <div class="field">
+          <label for="providerSelect">LLM 引擎</label>
+          <select id="providerSelect">
+            <option value="mock">Mock (离线确定性)</option>
+            <option value="auto">Auto (自动探测 Key)</option>
+            <option value="openai">OpenAI 兼容 (DeepSeek/Qwen)</option>
+            <option value="gemini">Gemini API</option>
+          </select>
+        </div>
+        <div class="field checkbox-field">
+          <label>
+            <input id="faultTestCheck" type="checkbox" />
+            注入故障（测试自修复闭环）
+          </label>
+        </div>
+        <div class="field">
+          <button id="startRunBtn" class="btn btn-primary">立即执行三引擎</button>
+        </div>
+      </div>
+      <div id="jobStatusBanner" class="job-status hidden"></div>
+    </section>
+
+    <main id="dashboard" class="dashboard">
+      <section class="kpi-grid">
+        <article class="kpi-card">
+          <div class="kpi-label">年综合能耗（EUI）</div>
+          <div class="kpi-value" id="kpiEui">--</div>
+          <div class="kpi-meta" id="kpiEuiMeta">基准对比加载中...</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">增量改造成本</div>
+          <div class="kpi-value" id="kpiCost">--</div>
+          <div class="kpi-meta" id="kpiCostMeta">--</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Monte Carlo 鲁棒性 (N=600)</div>
+          <div class="kpi-value" id="kpiMc">--</div>
+          <div class="kpi-meta" id="kpiMcMeta">--</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">防幻觉校验 & 自修复</div>
+          <div class="kpi-value" id="kpiGuard">--</div>
+          <div class="kpi-meta" id="kpiGuardMeta">--</div>
+        </article>
+      </section>
+
+      <section class="main-grid">
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>GIS 场地建筑与遮挡分析视图</h2>
+              <span class="panel-sub" id="siteCrsTag">UTM 投影空间计算</span>
+            </div>
+            <span class="pill" id="setbackPill">红线退距校验</span>
+          </div>
+          <div class="svg-stage" id="siteMapStage"></div>
+          <div class="obstruction-strip" id="obstructionStrip"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>MATLAB Pareto 最优前沿（点击任意点切换方案）</h2>
+              <span class="panel-sub" id="solverTag">gamultiobj (Global Optimization Toolbox)</span>
+            </div>
+            <span class="pill pill-green" id="selectedSolPill">Solution #--</span>
+          </div>
+          <div class="svg-stage" id="paretoStage"></div>
+          <div class="energy-breakdown" id="energyBreakdown"></div>
+        </article>
+      </section>
+
+      <section class="lower-grid">
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>选中方案参数对比 & Revit 2024 回写预览</h2>
+              <span class="panel-sub">BIM 围护结构原值 → Pareto 推荐值（支持按 ElementId 原子回写）</span>
+            </div>
+            <span class="pill" id="patchCountPill">-- 条构件补丁</span>
+          </div>
+          <div id="paramCompareTable"></div>
+          <div class="patch-preview" id="patchPreview"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Agent 状态机执行轨迹 & 自修复日志</h2>
+              <span class="panel-sub">Plan → BIM → GIS → MATLAB → Groundedness Gate</span>
+            </div>
+          </div>
+          <div class="trace-list" id="traceList"></div>
+          <div class="plot-box">
+            <div class="plot-title">MATLAB R2025b 原生导出图（Pareto + Monte Carlo 分布）</div>
+            <img id="matlabPlotImg" alt="MATLAB Pareto & Robustness Plot" />
+          </div>
+        </article>
+      </section>
+
+      <section class="panel" id="benchmarkPanel">
+        <div class="panel-head">
+          <div>
+            <h2>OmniCIM-Bench 自动化对比评测总览</h2>
+            <span class="panel-sub" id="benchMeta">对比纯基线 vs 无自修复流水线 vs OmniCIM 完整自修复闭环</span>
+          </div>
+          <span class="pill pill-blue" id="benchTag">加载中...</span>
+        </div>
+        <div id="benchmarkContent" class="bench-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -26,6 +26,16 @@ Natural Language Goal
 - **交互式 Web 决策看板**：支持场地建筑/红线交互地图、可点击选型的 Pareto 前沿曲线、600 次 Monte Carlo 分布统计、Agent 轨迹回放、以及**针对任意选中 Pareto 解动态生成并下载 `revit_patch.json`**。
 - **自动化评测基准（`OmniCIM-Bench`）**：覆盖 5 大中国热工气候区与 4 类注入故障，量化对比基线与完整自修复闭环的成功率、自愈率与节能收益。
 
+## OmniCIM-Bench 实测结果（Quick N=6，覆盖 5 大中国气候区 + 4 类工程故障）
+
+| 系统方案 | 端到端成功率 | 故障自愈率 | 防幻觉门禁通过率 | 平均综合节能率 | 平均耗时 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Single-Pass Heuristic (Baseline-1)** | 33.3% | 0.0% | 0.0% | 8.71% | 1.8s |
+| **No-Repair Pipeline (Baseline-2)** | 16.7% | 0.0% | 16.7% | 17.03% | 49.1s |
+| **OmniCIM Full (Self-Heal + Gate)** | **100.0%** | **100.0%** | **100.0%** | **12.87%**（严寒/寒冷 17.0%~22.0%） | 49.1s |
+
+> 完整逐题明细见 [eval/results/BENCHMARK_REPORT.md](eval/results/BENCHMARK_REPORT.md)，已定义 36 题全量套件（`--mode full`）。
+
 ## 快速开始
 
 ```powershell

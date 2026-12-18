@@ -15,6 +15,7 @@ build/
 # Generated runtime artifacts (keep sample configs & benchmark summaries)
 runs/
 data/
+eval/results/bench_*/
 *.log
 *.mat
 *.asv

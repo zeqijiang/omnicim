@@ -1,0 +1,152 @@
+{
+  "benchmark": "OmniCIM-Bench",
+  "mode": "quick",
+  "generated_at": "2026-12-18 20:36:58",
+  "total_cases": 6,
+  "full_suite_defined_cases": 36,
+  "climate_zones": [
+    "cold",
+    "hot_summer_cold_winter",
+    "hot_summer_warm_winter",
+    "mild",
+    "severe_cold"
+  ],
+  "comparison": {
+    "Single-Pass Heuristic (Baseline-1)": {
+      "success_rate_pct": 33.3,
+      "fault_recovery_rate_pct": 0.0,
+      "grounded_pass_rate_pct": 0.0,
+      "avg_saving_pct": 8.71,
+      "avg_runtime_sec": 1.8
+    },
+    "No-Repair Pipeline (Baseline-2)": {
+      "success_rate_pct": 16.7,
+      "fault_recovery_rate_pct": 0.0,
+      "grounded_pass_rate_pct": 16.7,
+      "avg_saving_pct": 17.03,
+      "avg_runtime_sec": 49.06
+    },
+    "OmniCIM Full (Self-Heal + Gate)": {
+      "success_rate_pct": 100.0,
+      "fault_recovery_rate_pct": 100.0,
+      "grounded_pass_rate_pct": 100.0,
+      "avg_saving_pct": 12.87,
+      "avg_runtime_sec": 49.06
+    }
+  },
+  "cases": [
+    {
+      "case_id": "CIM-01-XI'-clean_bal",
+      "city": "Xi'an",
+      "climate_zone": "cold",
+      "description": "Clean IFC + WGS84 site, balanced Pareto",
+      "baseline_eui": 66.19,
+      "opt_eui": 54.92,
+      "saving_pct": 17.03,
+      "cost_cny_m2": 217.82,
+      "p90_eui": 59.1,
+      "repairs": [
+        "Source CRS EPSG:4326 is geographic/non-metric -> reprojected to EPSG:32649 via QGIS"
+      ],
+      "omni_ok": true,
+      "b2_ok": true,
+      "runtime_sec": 33.75
+    },
+    {
+      "case_id": "CIM-03-XI'-miss_pset",
+      "city": "Xi'an",
+      "climate_zone": "cold",
+      "description": "Fault: IFC missing thermal Psets",
+      "baseline_eui": 66.17,
+      "opt_eui": 54.82,
+      "saving_pct": 17.16,
+      "cost_cny_m2": 212.46,
+      "p90_eui": 58.48,
+      "repairs": [
+        "IFC missing Roof ThermalTransmittance -> filled GB 55015 default (0.45 W/m2K)",
+        "IFC missing Wall U-value on ['east', 'north', 'south', 'west'] -> filled climate-zone default (0.6 W/m2K)",
+        "IFC missing Window thermal/shading Pset -> filled GB 55015 defaults (U=2.6, SHGC=0.55, Overhang=0.15m)",
+        "Source CRS EPSG:4326 is geographic/non-metric -> reprojected to EPSG:32649 via QGIS"
+      ],
+      "omni_ok": true,
+      "b2_ok": false,
+      "runtime_sec": 33.09
+    },
+    {
+      "case_id": "CIM-10-HAR-bad_geom",
+      "city": "Harbin",
+      "climate_zone": "severe_cold",
+      "description": "Fault: Self-intersecting neighbor polygon",
+      "baseline_eui": 93.21,
+      "opt_eui": 72.71,
+      "saving_pct": 22.0,
+      "cost_cny_m2": 150.43,
+      "p90_eui": 78.15,
+      "repairs": [
+        "Detected 1 invalid polygon(s) -> repaired via QGIS native:fixgeometries",
+        "Source CRS EPSG:4326 is geographic/non-metric -> reprojected to EPSG:32649 via QGIS"
+      ],
+      "omni_ok": true,
+      "b2_ok": false,
+      "runtime_sec": 36.62
+    },
+    {
+      "case_id": "CIM-17-SHA-infeas_bud",
+      "city": "Shanghai",
+      "climate_zone": "hot_summer_cold_winter",
+      "description": "Fault: Over-tight budget triggers infeasible relaxation",
+      "baseline_eui": 57.24,
+      "opt_eui": 53.07,
+      "saving_pct": 7.29,
+      "cost_cny_m2": 98.74,
+      "p90_eui": 56.58,
+      "repairs": [
+        "Source CRS EPSG:4326 is geographic/non-metric -> reprojected to EPSG:32649 via QGIS",
+        "Attempt 1 [Physics Ceiling]: climate 'hot_summer_cold_winter' passive envelope max saving is 7.68% (< target 16.0%) -> adjusted target to 6.9% (budget cap 105.0 CNY/m2; active HVAC/PV advised for further saving)"
+      ],
+      "omni_ok": true,
+      "b2_ok": false,
+      "runtime_sec": 60.43
+    },
+    {
+      "case_id": "CIM-24-GUA-compound",
+      "city": "Guangzhou",
+      "climate_zone": "hot_summer_warm_winter",
+      "description": "Compound fault: missing Pset + bad geom + infeasible budget",
+      "baseline_eui": 50.97,
+      "opt_eui": 49.63,
+      "saving_pct": 2.64,
+      "cost_cny_m2": 192.0,
+      "p90_eui": 53.25,
+      "repairs": [
+        "IFC missing Roof ThermalTransmittance -> filled GB 55015 default (0.6 W/m2K)",
+        "IFC missing Wall U-value on ['east', 'north', 'south', 'west'] -> filled climate-zone default (1.0 W/m2K)",
+        "IFC missing Window thermal/shading Pset -> filled GB 55015 defaults (U=3.0, SHGC=0.4, Overhang=0.45m)",
+        "Detected 1 invalid polygon(s) -> repaired via QGIS native:fixgeometries",
+        "Source CRS EPSG:4326 is geographic/non-metric -> reprojected to EPSG:32649 via QGIS",
+        "Attempt 1 [Physics Ceiling]: climate 'hot_summer_warm_winter' passive envelope max saving is 0.84% (< target 16.0%) -> adjusted target to 1.0% (budget cap 219.1 CNY/m2; active HVAC/PV advised for further saving)"
+      ],
+      "omni_ok": true,
+      "b2_ok": false,
+      "runtime_sec": 71.09
+    },
+    {
+      "case_id": "CIM-25-KUN-clean_bal",
+      "city": "Kunming",
+      "climate_zone": "mild",
+      "description": "Clean IFC + WGS84 site, balanced Pareto",
+      "baseline_eui": 51.91,
+      "opt_eui": 46.16,
+      "saving_pct": 11.07,
+      "cost_cny_m2": 232.39,
+      "p90_eui": 50.52,
+      "repairs": [
+        "Source CRS EPSG:4326 is geographic/non-metric -> reprojected to EPSG:32649 via QGIS",
+        "Attempt 1 [Physics Ceiling]: climate 'mild' passive envelope max saving is 11.46% (< target 15.0%) -> adjusted target to 10.3% (budget cap 260.0 CNY/m2; active HVAC/PV advised for further saving)"
+      ],
+      "omni_ok": true,
+      "b2_ok": false,
+      "runtime_sec": 59.37
+    }
+  ]
+}

@@ -75,10 +75,12 @@ def run_matlab_optimization(
 def build_revit_patch_bundle(
     bim: BimExtractResult,
     opt: MatlabOptResult,
+    solution_id: int | None = None,
 ) -> RevitPatchBundle:
-    """Map recommended MATLAB Pareto solution back to Revit ElementIds for highlight & parameter writeback."""
+    """Map a chosen (or recommended) MATLAB Pareto solution back to Revit ElementIds for highlight & writeback."""
+    target_id = solution_id if solution_id is not None else opt.recommended_solution_id
     rec = next(
-        (s for s in opt.pareto_front if s.solution_id == opt.recommended_solution_id),
+        (s for s in opt.pareto_front if s.solution_id == target_id),
         opt.pareto_front[0],
     )
     d = rec.design
