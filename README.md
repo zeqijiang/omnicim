@@ -2,6 +2,9 @@
 
 **Closed-loop AI Agent coupling BIM (Revit 2024 / IFC4), GIS (QGIS 4.4), and MATLAB (R2025b Global Optimization Toolbox) for sustainable building & site design.**
 
+🌐 **Live Interactive Dashboard (GitHub Pages)**: [https://zeqijiang.github.io/omnicim/](https://zeqijiang.github.io/omnicim/)  
+*(Built from real IfcOpenShell + QGIS 4.4 + MATLAB R2025b run snapshots across Xi'an, Harbin, and Guangzhou; supports interactive Pareto selection & Revit 2024 patch export directly in browser.)*
+
 ## 为什么做 OmniCIM？
 在建筑与城市协同设计（CIM）中，**BIM 只管单体构件**、**GIS 只管场地环境**、**性能与成本寻优依赖 MATLAB 数值模型**，三套重型软件割裂且大模型极易产生空间/物理数值幻觉。
 

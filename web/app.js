@@ -1,4 +1,6 @@
 const state = {
+  staticMode: false,
+  staticBundle: null,
   runId: null,
   runData: null,
   siteGeom: null,
@@ -13,7 +15,90 @@ async function fetchJson(url, opts) {
   return res.json();
 }
 
+async function detectRuntimeMode() {
+  try {
+    const res = await fetch("/api/health", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.status === "ok") {
+        state.staticMode = false;
+        return;
+      }
+    }
+  } catch (_) {
+    // Fallback to GitHub Pages static demo snapshot mode
+  }
+  state.staticMode = true;
+  state.staticBundle = await fetchJson("./demo_data/demo_bundle.json");
+}
+
+function buildRevitPatchClientSide(bim, opt, solId) {
+  const sol = opt.pareto_front.find((s) => s.solution_id === solId) || opt.pareto_front[0];
+  const d = sol.design;
+  const targetWwr = { south: d.wwr_south, north: d.wwr_north, east: d.wwr_east, west: d.wwr_west };
+  const targetOh = { south: d.overhang_south_m, north: 0.0, east: 0.15, west: d.overhang_west_m };
+  const patches = [];
+  for (const elem of bim.element_mappings || []) {
+    if (elem.ifc_class === "IfcWall" && targetWwr[elem.orientation] !== undefined) {
+      const baseU = bim.facades[elem.orientation].u_wall_w_m2k;
+      if (Math.abs(baseU - d.u_wall_w_m2k) >= 0.02) {
+        patches.push({
+          revit_element_id: elem.revit_element_id,
+          global_id: elem.global_id,
+          ifc_class: elem.ifc_class,
+          element_name: elem.name,
+          orientation: elem.orientation,
+          action: "update_parameters",
+          parameter_updates: {
+            ThermalTransmittance: d.u_wall_w_m2k,
+            Comments: `[CIMOpt Sol#${sol.solution_id}] Upgrade wall U: ${baseU.toFixed(2)} -> ${d.u_wall_w_m2k.toFixed(2)} W/m2K`,
+          },
+          reason: `Reduce envelope thermal loss (${baseU.toFixed(2)} -> ${d.u_wall_w_m2k.toFixed(2)} W/m2K)`,
+        });
+      }
+    } else if (elem.ifc_class === "IfcWindow" && targetWwr[elem.orientation] !== undefined) {
+      const o = elem.orientation;
+      const baseF = bim.facades[o];
+      const newWwr = targetWwr[o];
+      const newOh = targetOh[o];
+      patches.push({
+        revit_element_id: elem.revit_element_id,
+        global_id: elem.global_id,
+        ifc_class: elem.ifc_class,
+        element_name: elem.name,
+        orientation: o,
+        action: "update_parameters",
+        parameter_updates: {
+          Target_WWR: newWwr,
+          ThermalTransmittance: d.u_window_w_m2k,
+          SHGC: d.shgc_window,
+          OverhangDepthM: newOh,
+          Comments: `[CIMOpt Sol#${sol.solution_id}] WWR ${baseF.wwr.toFixed(2)}->${newWwr.toFixed(2)}, U=${d.u_window_w_m2k.toFixed(2)}, SHGC=${d.shgc_window.toFixed(2)}, OH=${newOh.toFixed(2)}m`,
+        },
+        reason: `Optimize ${o} glazing & shading for site obstruction and ${sol.energy_saving_pct.toFixed(1)}% EUI reduction`,
+      });
+    }
+  }
+  return {
+    generated_at: new Date().toISOString().slice(0, 19),
+    source_ifc: bim.ifc_path,
+    recommended_solution_id: sol.solution_id,
+    expected_energy_saving_pct: sol.energy_saving_pct,
+    incremental_cost_cny_m2: sol.incremental_cost_cny_m2,
+    patches,
+  };
+}
+
 async function init() {
+  await detectRuntimeMode();
+
+  if (state.staticMode) {
+    const sub = document.querySelector(".subtitle");
+    if (sub) {
+      sub.textContent = "GitHub Pages 在线交互演示模式（基于真实 IfcOpenShell + QGIS 4.4 + MATLAB R2025b 运行快照）";
+    }
+  }
+
   $("toggleNewRunBtn").addEventListener("click", () => {
     $("newRunDrawer").classList.toggle("hidden");
   });
@@ -25,27 +110,38 @@ async function init() {
 }
 
 async function loadRunList(selectId = null) {
-  const data = await fetchJson("/api/runs");
+  let runs = [];
+  if (state.staticMode) {
+    runs = state.staticBundle.runs_index;
+  } else {
+    const data = await fetchJson("/api/runs");
+    runs = data.runs;
+  }
   const sel = $("runSelect");
   sel.innerHTML = "";
-  if (!data.runs.length) {
+  if (!runs.length) {
     sel.innerHTML = `<option value="">暂无运行记录</option>`;
     return;
   }
-  for (const r of data.runs) {
+  for (const r of runs) {
     const opt = document.createElement("option");
     opt.value = r.run_id;
     opt.textContent = `${r.run_id} | ${r.city} | -${r.saving_pct.toFixed(1)}% EUI`;
     sel.appendChild(opt);
   }
-  const target = selectId || data.runs[0].run_id;
+  const target = selectId || runs[0].run_id;
   sel.value = target;
   await loadRun(target);
 }
 
 async function loadRun(runId) {
   if (!runId) return;
-  const payload = await fetchJson(`/api/runs/${encodeURIComponent(runId)}`);
+  let payload;
+  if (state.staticMode) {
+    payload = state.staticBundle.runs_detail[runId];
+  } else {
+    payload = await fetchJson(`/api/runs/${encodeURIComponent(runId)}`);
+  }
   state.runId = runId;
   state.runData = payload.result;
   state.siteGeom = payload.site_geometry_utm;
@@ -64,7 +160,6 @@ function renderAll() {
   const opt = d.optimization;
   const sol = getSelectedSolution();
 
-  // KPI cards
   $("kpiEui").innerHTML = `${sol.annual_eui_kwh_m2.toFixed(2)} <span style="font-size:13px;color:var(--muted)">kWh/m²·a</span>`;
   $("kpiEuiMeta").innerHTML = `基准 ${opt.baseline_eui_kwh_m2.toFixed(2)} → <span class="text-green">节能 ${sol.energy_saving_pct.toFixed(2)}%</span>`;
 
@@ -87,7 +182,12 @@ function renderAll() {
   renderTraces();
   loadPatchPreview(sol.solution_id);
 
-  $("matlabPlotImg").src = `/api/runs/${encodeURIComponent(state.runId)}/pareto-plot?t=${Date.now()}`;
+  if (state.staticMode) {
+    const plotRel = state.staticBundle.runs_detail[state.runId]?.plot_rel_path || "./demo_data/pareto_robustness.png";
+    $("matlabPlotImg").src = plotRel;
+  } else {
+    $("matlabPlotImg").src = `/api/runs/${encodeURIComponent(state.runId)}/pareto-plot?t=${Date.now()}`;
+  }
 }
 
 function renderSiteMap() {
@@ -129,12 +229,10 @@ function renderSiteMap() {
   const polyPath = (ring) => ring.map((p, i) => `${i === 0 ? "M" : "L"}${toSvg(p)[0].toFixed(1)},${toSvg(p)[1].toFixed(1)}`).join(" ") + " Z";
 
   let svg = `<svg viewBox="0 0 ${W} ${H}">`;
-  // Parcel redline
   for (const pf of parcel) {
     const ring = pf.geometry.coordinates[0];
     svg += `<path d="${polyPath(ring)}" fill="rgba(16,185,129,0.06)" stroke="#10b981" stroke-dasharray="6,4" stroke-width="1.6"/>`;
   }
-  // Buildings
   for (const bf of bldgs) {
     const isTarget = bf.properties.role === "target";
     const h = bf.properties.height_m || 18;
@@ -153,7 +251,6 @@ function renderSiteMap() {
       <text x="${cx.toFixed(1)}" y="${(cy + 9).toFixed(1)}" text-anchor="middle" fill="#9fb2cc" font-size="9.5">${h}m</text>
     </g>`;
   }
-  // North arrow
   svg += `<text x="${W - 26}" y="24" fill="#9fb2cc" font-size="12" font-weight="700">N ↑</text>`;
   svg += `</svg>`;
   stage.innerHTML = svg;
@@ -190,7 +287,6 @@ function renderParetoChart() {
   const lineD = ordered.map((s, i) => `${i === 0 ? "M" : "L"}${sx(s.incremental_cost_cny_m2).toFixed(1)},${sy(s.annual_eui_kwh_m2).toFixed(1)}`).join(" ");
 
   let svg = `<svg viewBox="0 0 ${W} ${H}">`;
-  // Grid & axes
   for (let i = 0; i <= 4; i++) {
     const val = minEui + ((maxEui - minEui) * i) / 4;
     const y = sy(val);
@@ -206,20 +302,16 @@ function renderParetoChart() {
   svg += `<text x="${W / 2}" y="${H - 8}" text-anchor="middle" fill="#9fb2cc" font-size="11">增量改造成本 (CNY/m²)</text>`;
   svg += `<text x="15" y="${H / 2}" text-anchor="middle" fill="#9fb2cc" font-size="11" transform="rotate(-90 15 ${H / 2})">年综合能耗 EUI (kWh/m²·a)</text>`;
 
-  // Budget cap line
   const capX = sx(cap);
   svg += `<line x1="${capX}" y1="${mt}" x2="${capX}" y2="${H - mb}" stroke="#f59e0b" stroke-dasharray="5,4" stroke-width="1.5"/>`;
   svg += `<text x="${capX - 4}" y="${mt + 12}" text-anchor="end" fill="#f59e0b" font-size="10.5">预算上限 ${cap}</text>`;
 
-  // Baseline point
   const bx = sx(0), by = sy(opt.baseline_eui_kwh_m2);
   svg += `<rect x="${bx - 5}" y="${by - 5}" width="10" height="10" fill="#ef4444" stroke="#fff" stroke-width="1"/>`;
   svg += `<text x="${bx + 10}" y="${by + 4}" fill="#fca5a5" font-size="10.5">Baseline (${opt.baseline_eui_kwh_m2})</text>`;
 
-  // Pareto line
   svg += `<path d="${lineD}" fill="none" stroke="#38bdf8" stroke-width="2.2"/>`;
 
-  // Interactive points
   for (const s of ordered) {
     const cx = sx(s.incremental_cost_cny_m2);
     const cy = sy(s.annual_eui_kwh_m2);
@@ -296,7 +388,12 @@ function renderParamTable(sol) {
 }
 
 async function loadPatchPreview(solId) {
-  const bundle = await fetchJson(`/api/runs/${encodeURIComponent(state.runId)}/revit-patch?solution_id=${solId}`);
+  let bundle;
+  if (state.staticMode) {
+    bundle = buildRevitPatchClientSide(state.runData.bim, state.runData.optimization, solId);
+  } else {
+    bundle = await fetchJson(`/api/runs/${encodeURIComponent(state.runId)}/revit-patch?solution_id=${solId}`);
+  }
   $("patchCountPill").textContent = `${bundle.patches.length} 条 Revit ElementId 补丁`;
   const preview = bundle.patches.slice(0, 4);
   $("patchPreview").textContent = JSON.stringify(preview, null, 2) + (bundle.patches.length > 4 ? `\n... (+${bundle.patches.length - 4} more elements)` : "");
@@ -304,6 +401,17 @@ async function loadPatchPreview(solId) {
 
 function downloadSelectedPatch() {
   if (!state.runId || !state.selectedSolId) return;
+  if (state.staticMode) {
+    const bundle = buildRevitPatchClientSide(state.runData.bim, state.runData.optimization, state.selectedSolId);
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `omnicim_revit_patch_${state.runId}_sol${state.selectedSolId}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    return;
+  }
   window.location.href = `/api/runs/${encodeURIComponent(state.runId)}/revit-patch?solution_id=${state.selectedSolId}&download=true`;
 }
 
@@ -324,7 +432,12 @@ function renderTraces() {
 }
 
 async function loadBenchmark() {
-  const resp = await fetchJson("/api/benchmark");
+  let resp;
+  if (state.staticMode) {
+    resp = { available: Boolean(state.staticBundle.benchmark), summary: state.staticBundle.benchmark };
+  } else {
+    resp = await fetchJson("/api/benchmark");
+  }
   if (!resp.available || !resp.summary) {
     $("benchTag").textContent = "尚未运行评测";
     $("benchmarkContent").innerHTML = `<div style="color:var(--muted);font-size:13px">运行 <code>eval/run_benchmark.py --mode quick</code> 后，这里将自动展示 OmniCIM-Bench 对比实验数据。</div>`;
@@ -349,6 +462,10 @@ async function loadBenchmark() {
 async function startNewRun() {
   const banner = $("jobStatusBanner");
   banner.classList.remove("hidden");
+  if (state.staticMode) {
+    banner.textContent = "当前为 GitHub Pages 静态在线演示版（展示真实三引擎运行快照）。如需实时调用本机 QGIS 4.4 与 MATLAB R2025b 重新计算，请克隆仓库并在本地运行 python -m cimopt.api.server。";
+    return;
+  }
   banner.textContent = "正在后台调度 IfcOpenShell → QGIS 4.4 → MATLAB R2025b，预计耗时 40~70 秒...";
   $("startRunBtn").disabled = true;
 
