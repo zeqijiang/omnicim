@@ -1,39 +1,45 @@
 @import "tailwindcss";
 
 :root {
-  --bg-page: #f4f6f9;
-  --bg-gradient: radial-gradient(circle at top right, #e6eef8 0%, #f4f6f9 55%);
-  --bg-surface: #ffffff;
-  --bg-elevated: #f8fafc;
-  --bg-canvas: #f1f5f9;
-  --border-subtle: #dbe3ee;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --accent-emerald: #059669;
-  --accent-sky: #0284c7;
-  --accent-amber: #d97706;
-  --accent-red: #dc2626;
-  --grid-line: #dbe3ee;
-  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+  --bg-page: #f6f2eb;
+  --bg-surface: #fffdf9;
+  --bg-elevated: #f0eae0;
+  --bg-canvas: #faf7f2;
+  --border-subtle: #e3dbd0;
+  --border-strong: #d3c8b9;
+  --text-primary: #221e1a;
+  --text-secondary: #5c5349;
+  --text-muted: #8c8275;
+  --accent-primary: #c25934;
+  --accent-primary-hover: #a84928;
+  --accent-sage: #3d7356;
+  --accent-ochre: #b57a2b;
+  --accent-brick: #b94437;
+  --grid-line: #e7dfd4;
+  --btn-dark-bg: #241f1b;
+  --btn-dark-fg: #fbf8f3;
+  --shadow-card: 0 1px 2px rgba(34, 30, 26, 0.04), 0 6px 20px -12px rgba(34, 30, 26, 0.08);
 }
 
 .dark {
-  --bg-page: #090e17;
-  --bg-gradient: radial-gradient(circle at top right, #132238 0%, #090e17 55%);
-  --bg-surface: #111927;
-  --bg-elevated: #162235;
-  --bg-canvas: #0b1220;
-  --border-subtle: #233249;
-  --text-primary: #e8eef8;
-  --text-secondary: #a8b9d1;
-  --text-muted: #7f94b0;
-  --accent-emerald: #10b981;
-  --accent-sky: #38bdf8;
-  --accent-amber: #f59e0b;
-  --accent-red: #ef4444;
-  --grid-line: #1e2d44;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px -16px rgba(0, 0, 0, 0.65);
+  --bg-page: #171412;
+  --bg-surface: #211d1a;
+  --bg-elevated: #2a2521;
+  --bg-canvas: #1b1815;
+  --border-subtle: #362f29;
+  --border-strong: #4a4139;
+  --text-primary: #f2ece3;
+  --text-secondary: #bdb2a4;
+  --text-muted: #8c8174;
+  --accent-primary: #df764e;
+  --accent-primary-hover: #ea8863;
+  --accent-sage: #6da986;
+  --accent-ochre: #dca150;
+  --accent-brick: #dc685a;
+  --grid-line: #302a24;
+  --btn-dark-bg: #f2ece3;
+  --btn-dark-fg: #1b1815;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 24px -14px rgba(0, 0, 0, 0.65);
 }
 
 * {
@@ -43,10 +49,10 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--bg-gradient);
+  background-color: var(--bg-page);
   color: var(--text-primary);
-  font-family: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  transition: background-color 0.25s ease, color 0.25s ease;
+  font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  transition: background-color 0.22s ease, color 0.22s ease;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -54,16 +60,34 @@ body {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
-  transition: background-color 0.25s ease, border-color 0.25s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .elevated-box {
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
-  transition: background-color 0.25s ease, border-color 0.25s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .canvas-stage {
   background: var(--bg-canvas);
   border: 1px solid var(--border-subtle);
+}
+
+.btn-warm-primary {
+  background-color: var(--accent-primary);
+  color: #fffdf9;
+  transition: background-color 0.16s ease, opacity 0.16s ease;
+}
+.btn-warm-primary:hover {
+  background-color: var(--accent-primary-hover);
+}
+
+.btn-warm-ink {
+  background-color: var(--btn-dark-bg);
+  color: var(--btn-dark-fg);
+  transition: opacity 0.16s ease;
+}
+.btn-warm-ink:hover {
+  opacity: 0.9;
 }

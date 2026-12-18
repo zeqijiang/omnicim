@@ -8,7 +8,14 @@ interface SiteMapSvgProps {
   height?: number;
 }
 
-export function SiteMapSvg({ site, buildings, parcel, height = 320 }: SiteMapSvgProps) {
+const ORIENT_LABEL: Record<Orientation, string> = {
+  south: "南面",
+  west: "西面",
+  east: "东面",
+  north: "北面",
+};
+
+export function SiteMapSvg({ site, buildings, parcel, height = 340 }: SiteMapSvgProps) {
   const [hovered, setHovered] = useState<{ label: string; heightM: number; role: string } | null>(null);
 
   const bldgs = buildings?.features || [];
@@ -36,7 +43,7 @@ export function SiteMapSvg({ site, buildings, parcel, height = 320 }: SiteMapSvg
 
   const W = 580;
   const H = height;
-  const pad = 22;
+  const pad = 24;
   const spanX = Math.max(1, maxX - minX);
   const spanY = Math.max(1, maxY - minY);
   const scale = Math.min((W - 2 * pad) / spanX, (H - 2 * pad) / spanY);
@@ -59,11 +66,11 @@ export function SiteMapSvg({ site, buildings, parcel, height = 320 }: SiteMapSvg
   const orientations: Orientation[] = ["south", "west", "east", "north"];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="canvas-stage relative overflow-hidden rounded-xl">
         {allCoords.length === 0 ? (
           <div className="flex h-64 items-center justify-center text-sm text-[var(--text-muted)]">
-            暂无场地矢量几何数据
+            暂无场地矢量图
           </div>
         ) : (
           <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" style={{ height }}>
@@ -73,10 +80,10 @@ export function SiteMapSvg({ site, buildings, parcel, height = 320 }: SiteMapSvg
                 <path
                   key={`parcel-${idx}`}
                   d={polyPath(ring)}
-                  fill="rgba(16,185,129,0.07)"
-                  stroke="var(--accent-emerald)"
+                  fill="rgba(61,115,86,0.06)"
+                  stroke="var(--accent-sage)"
                   strokeDasharray="6,4"
-                  strokeWidth={1.6}
+                  strokeWidth={1.4}
                 />
               );
             })}
@@ -85,7 +92,7 @@ export function SiteMapSvg({ site, buildings, parcel, height = 320 }: SiteMapSvg
               const isTarget = bf.properties.role === "target";
               const h = Number(bf.properties.height_m || 18);
               const rawId = String(bf.properties.id || `B${idx}`);
-              const shortLabel = isTarget ? "TARGET" : rawId.replace(/^NB_/, "");
+              const shortLabel = isTarget ? "改造建筑" : rawId.replace(/^NB_/, "");
               const ring =
                 bf.geometry.type === "Polygon"
                   ? (bf.geometry.coordinates as number[][][])[0]
@@ -95,15 +102,15 @@ export function SiteMapSvg({ site, buildings, parcel, height = 320 }: SiteMapSvg
               const cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
 
               const fill = isTarget
-                ? "rgba(16,185,129,0.38)"
+                ? "rgba(61,115,86,0.28)"
                 : h >= 35
-                  ? "rgba(239,68,68,0.28)"
-                  : "rgba(56,189,248,0.22)";
+                  ? "rgba(194,89,52,0.24)"
+                  : "rgba(181,122,43,0.16)";
               const stroke = isTarget
-                ? "var(--accent-emerald)"
+                ? "var(--accent-sage)"
                 : h >= 35
-                  ? "var(--accent-red)"
-                  : "var(--accent-sky)";
+                  ? "var(--accent-primary)"
+                  : "var(--accent-ochre)";
 
               return (
                 <g
@@ -113,12 +120,12 @@ export function SiteMapSvg({ site, buildings, parcel, height = 320 }: SiteMapSvg
                     setHovered({
                       label: String(bf.properties.name || rawId),
                       heightM: h,
-                      role: isTarget ? "目标优化建筑" : "周边遮挡建筑",
+                      role: isTarget ? "当前改造建筑" : "周边建筑",
                     })
                   }
                   onMouseLeave={() => setHovered(null)}
                 >
-                  <path d={polyPath(ring)} fill={fill} stroke={stroke} strokeWidth={isTarget ? 2.4 : 1.5} />
+                  <path d={polyPath(ring)} fill={fill} stroke={stroke} strokeWidth={isTarget ? 2.2 : 1.3} />
                   <text
                     x={cx.toFixed(1)}
                     y={(cy - 3).toFixed(1)}
@@ -142,39 +149,33 @@ export function SiteMapSvg({ site, buildings, parcel, height = 320 }: SiteMapSvg
               );
             })}
 
-            <text x={W - 30} y={24} fill="var(--text-secondary)" fontSize={12} fontWeight={700}>
+            <text x={W - 30} y={24} fill="var(--text-muted)" fontSize={11.5} fontWeight={600}>
               N ↑
             </text>
           </svg>
         )}
 
         {hovered && (
-          <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3 py-1.5 text-xs shadow-md backdrop-blur-sm">
+          <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3 py-1.5 text-xs shadow-sm">
             <span className="font-semibold text-[var(--text-primary)]">{hovered.label}</span>
             <span className="ml-2 text-[var(--text-secondary)]">
-              {hovered.role} · 高度 {hovered.heightM}m
+              {hovered.role} · 楼高 {hovered.heightM}m
             </span>
           </div>
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {orientations.map((o) => {
           const ob = site.facade_obstructions[o];
-          const heavy = ob.max_obstruction_angle_deg >= 55;
           return (
-            <div key={o} className="elevated-box rounded-xl p-3">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                {o} 遮挡仰角
-              </div>
-              <div
-                className="mt-0.5 text-base font-bold tabular-nums"
-                style={{ color: heavy ? "var(--accent-amber)" : "var(--accent-sky)" }}
-              >
+            <div key={o} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+              <div className="text-[11px] text-[var(--text-muted)]">{ORIENT_LABEL[o]}遮挡仰角</div>
+              <div className="mt-1 text-base font-bold tabular-nums text-[var(--text-primary)]">
                 {ob.max_obstruction_angle_deg.toFixed(1)}°
               </div>
-              <div className="text-[11.5px] text-[var(--text-secondary)]">
-                得热折减 {ob.solar_reduction_factor.toFixed(2)}
+              <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                日照留存 {(ob.solar_reduction_factor * 100).toFixed(0)}%
               </div>
             </div>
           );

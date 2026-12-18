@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { FileUp, Play, Sparkles, UploadCloud, X } from "lucide-react";
+import { FileUp, Play, UploadCloud, X } from "lucide-react";
 import type { AgentStepTrace } from "../types/cim";
 import { AITaskTimeline } from "./ui/AITaskTimeline";
 
@@ -13,17 +13,17 @@ interface CommandPromptDrawerProps {
 
 const PRESET_PROMPTS = [
   {
-    label: "西安教学楼 · 均衡优化",
+    label: "西安教学楼 · 常规改造",
     prompt: "针对西安校园教学楼，在增量改造成本不超过260元/m2的前提下，结合周边建筑遮挡优化各朝向窗墙比、保温与外遮阳，目标综合节能15%以上。",
     fault: false,
   },
   {
-    label: "哈尔滨严寒 · 故障自修复演示",
+    label: "哈尔滨严寒 · 地图故障测试",
     prompt: "针对哈尔滨校园教学楼，预算不超过260元/m2，结合周边建筑遮挡优化围护结构，目标综合节能16%以上。",
     fault: true,
   },
   {
-    label: "上海严苛预算 · 双根因松弛",
+    label: "上海夏热冬冷 · 紧预算权衡",
     prompt: "针对上海教学楼，预算不超过105元/m2，目标综合节能16%以上，兼顾能耗与成本。",
     fault: true,
   },
@@ -31,11 +31,11 @@ const PRESET_PROMPTS = [
 
 const INITIAL_STEPS: AgentStepTrace[] = [
   { step_name: "PARSE_INTENT", status: "pending", duration_sec: 0, summary: "等待开始..." },
-  { step_name: "BIM_EXTRACT", status: "pending", duration_sec: 0, summary: "等待 IfcOpenShell..." },
-  { step_name: "GIS_SITE_ANALYSIS", status: "pending", duration_sec: 0, summary: "等待 QGIS 4.4 CLI..." },
-  { step_name: "MATLAB_OPTIMIZE", status: "pending", duration_sec: 0, summary: "等待 MATLAB R2025b..." },
-  { step_name: "BUILD_REVIT_PATCH", status: "pending", duration_sec: 0, summary: "等待生成 Revit Patch..." },
-  { step_name: "GROUNDED_REPORT", status: "pending", duration_sec: 0, summary: "等待防幻觉校验..." },
+  { step_name: "BIM_EXTRACT", status: "pending", duration_sec: 0, summary: "等待读取 IFC..." },
+  { step_name: "GIS_SITE_ANALYSIS", status: "pending", duration_sec: 0, summary: "等待 QGIS 空间分析..." },
+  { step_name: "MATLAB_OPTIMIZE", status: "pending", duration_sec: 0, summary: "等待 MATLAB 求解..." },
+  { step_name: "BUILD_REVIT_PATCH", status: "pending", duration_sec: 0, summary: "等待生成更新文件..." },
+  { step_name: "GROUNDED_REPORT", status: "pending", duration_sec: 0, summary: "等待核验结果..." },
 ];
 
 export function CommandPromptDrawer({
@@ -56,14 +56,14 @@ export function CommandPromptDrawer({
   const handleStart = async () => {
     if (staticMode) {
       setStatusMsg(
-        "当前为 GitHub Pages 静态在线演示模式（展示真实三引擎运行快照）。克隆仓库后本地运行 python -m cimopt.api.server 即可上传真实 Revit IFC 并实时驱动 QGIS 4.4 + MATLAB R2025b！"
+        "当前为在线展示版，使用真实离线快照。如需上传自己的 Revit .ifc 图纸实时计算，请在本地启动 python -m cimopt.api.server。"
       );
       return;
     }
 
     setRunning(true);
     setLiveTraces(INITIAL_STEPS.map((s) => ({ ...s })));
-    setStatusMsg("正在初始化任务与 SSE 实时事件流...");
+    setStatusMsg("正在连接实时计算引擎...");
 
     try {
       let uploadId: string | null = null;
@@ -75,7 +75,7 @@ export function CommandPromptDrawer({
         if (!upRes.ok) throw new Error(`上传失败: ${await upRes.text()}`);
         const upData = await upRes.json();
         uploadId = upData.upload_id;
-        setStatusMsg(`已上传模型文件 (${uploadId})，正在启动三引擎状态机...`);
+        setStatusMsg("文件上传成功，正在调度三引擎分析...");
       }
 
       const runRes = await fetch("/api/runs", {
@@ -88,7 +88,7 @@ export function CommandPromptDrawer({
           upload_id: uploadId,
         }),
       });
-      if (!runRes.ok) throw new Error(`启动任务失败: ${await runRes.text()}`);
+      if (!runRes.ok) throw new Error(`启动失败: ${await runRes.text()}`);
       const { job_id } = await runRes.json();
 
       const es = new EventSource(`/api/jobs/${job_id}/events`);
@@ -116,12 +116,13 @@ export function CommandPromptDrawer({
         } else if (ev.type === "job_completed") {
           es.close();
           setRunning(false);
-          setStatusMsg(`全链路闭环完成！已加载新记录 ${ev.run_id}`);
+          setStatusMsg("分析完成，已自动打开新报告。");
           onRunCompleted(ev.run_id);
+          onClose();
         } else if (ev.type === "job_failed") {
           es.close();
           setRunning(false);
-          setStatusMsg(`执行失败：${ev.message}`);
+          setStatusMsg(`运行中止：${ev.message}`);
         }
       };
       es.onerror = () => {
@@ -137,24 +138,31 @@ export function CommandPromptDrawer({
   return (
     <AnimatePresence>
       {open && (
-        <motion.section
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: "auto" }}
-          exit={{ opacity: 0, height: 0 }}
-          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-          className="overflow-hidden"
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+          onClick={onClose}
         >
-          <div className="surface-card mt-4 rounded-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[var(--accent-emerald)]" />
-                <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                  AI 空间优化指令台（支持自然语言 + 上传真实 Revit IFC / 场地 GeoJSON + SSE 实时流）
-                </h2>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: 8 }}
+            transition={{ duration: 0.18 }}
+            onClick={(e) => e.stopPropagation()}
+            className="surface-card max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl p-6 space-y-5"
+          >
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="text-base font-bold text-[var(--text-primary)]">新建建筑节能分析</h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  输入改造目标与预算，可选上传你自己的 Revit .ifc 与场地 .geojson 文件
+                </p>
               </div>
               <button
                 onClick={onClose}
-                className="rounded-lg p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -169,7 +177,7 @@ export function CommandPromptDrawer({
                     setPrompt(p.prompt);
                     setFaultTest(p.fault);
                   }}
-                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--accent-sky)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                 >
                   {p.label}
                 </button>
@@ -177,18 +185,18 @@ export function CommandPromptDrawer({
             </div>
 
             <textarea
-              rows={2}
+              rows={3}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-sky)]"
-              placeholder="输入建筑气候区、预算上限与节能目标..."
+              className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
+              placeholder="描述你的城市、改造预算和期望节能幅度..."
             />
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-              <label className="elevated-box flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs">
-                <UploadCloud className="h-4 w-4 shrink-0 text-[var(--accent-sky)]" />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="elevated-box flex cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs hover:border-[var(--accent-primary)]">
+                <UploadCloud className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
                 <span className="truncate text-[var(--text-secondary)]">
-                  {ifcFile ? `IFC: ${ifcFile.name}` : "上传 Revit .ifc (可选)"}
+                  {ifcFile ? `已选 IFC：${ifcFile.name}` : "上传 Revit .ifc 模型（可选）"}
                 </span>
                 <input
                   type="file"
@@ -198,10 +206,10 @@ export function CommandPromptDrawer({
                 />
               </label>
 
-              <label className="elevated-box flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs">
-                <FileUp className="h-4 w-4 shrink-0 text-[var(--accent-emerald)]" />
+              <label className="elevated-box flex cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs hover:border-[var(--accent-primary)]">
+                <FileUp className="h-4 w-4 shrink-0 text-[var(--accent-sage)]" />
                 <span className="truncate text-[var(--text-secondary)]">
-                  {siteFile ? `GIS: ${siteFile.name}` : "上传场地 .geojson (可选)"}
+                  {siteFile ? `已选场地：${siteFile.name}` : "上传场地 .geojson（可选）"}
                 </span>
                 <input
                   type="file"
@@ -210,50 +218,51 @@ export function CommandPromptDrawer({
                   onChange={(e) => setSiteFile(e.target.files?.[0] || null)}
                 />
               </label>
+            </div>
 
-              <select
-                value={provider}
-                onChange={(e) => setProvider(e.target.value as typeof provider)}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
-              >
-                <option value="mock">Mock (离线确定性)</option>
-                <option value="auto">Auto (自动探测 Key)</option>
-                <option value="openai">OpenAI 兼容 (DeepSeek/Qwen)</option>
-                <option value="gemini">Gemini API</option>
-              </select>
-
-              <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <select
+                  value={provider}
+                  onChange={(e) => setProvider(e.target.value as typeof provider)}
+                  className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] outline-none"
+                >
+                  <option value="mock">离线确定性解析</option>
+                  <option value="auto">自动检测模型 Key</option>
+                  <option value="openai">OpenAI 兼容 (DeepSeek/Qwen)</option>
+                  <option value="gemini">Gemini API</option>
+                </select>
                 <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                   <input
                     type="checkbox"
                     checked={faultTest}
                     onChange={(e) => setFaultTest(e.target.checked)}
-                    className="accent-amber-500"
+                    className="accent-[var(--accent-primary)]"
                   />
-                  注入故障测试
+                  模拟异常图纸与地图
                 </label>
-
-                <button
-                  type="button"
-                  disabled={running}
-                  onClick={handleStart}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-sky-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-50 cursor-pointer"
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  {running ? "调度中..." : "立即运行"}
-                </button>
               </div>
+
+              <button
+                type="button"
+                disabled={running}
+                onClick={handleStart}
+                className="btn-warm-primary inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {running ? "正在计算..." : "开始分析"}
+              </button>
             </div>
 
             {statusMsg && (
-              <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 px-3.5 py-2.5 text-xs text-sky-600 dark:text-sky-300">
+              <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
                 {statusMsg}
               </div>
             )}
 
-            {liveTraces && <AITaskTimeline traces={liveTraces} title="SSE 实时执行进度流" />}
-          </div>
-        </motion.section>
+            {liveTraces && <AITaskTimeline traces={liveTraces} title="实时计算进度" />}
+          </motion.div>
+        </motion.div>
       )}
     </AnimatePresence>
   );

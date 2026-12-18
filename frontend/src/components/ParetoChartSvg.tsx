@@ -17,10 +17,10 @@ export function ParetoChartSvg({
   const selected: ParetoSolution =
     sols.find((s) => s.solution_id === selectedSolId) || sols[0];
 
-  const W = 580;
+  const W = 600;
   const H = 310;
-  const ml = 56;
-  const mr = 22;
+  const ml = 54;
+  const mr = 24;
   const mt = 20;
   const mb = 44;
 
@@ -46,7 +46,7 @@ export function ParetoChartSvg({
   const tot = Math.max(1, selected.annual_eui_kwh_m2);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="canvas-stage overflow-hidden rounded-xl">
         <svg viewBox={`0 0 ${W} ${H}`} className="block h-[310px] w-full">
           {[0, 1, 2, 3, 4].map((i) => {
@@ -75,7 +75,7 @@ export function ParetoChartSvg({
           })}
 
           <text x={W / 2} y={H - 8} textAnchor="middle" fill="var(--text-secondary)" fontSize={11}>
-            增量改造成本 (CNY/m²)
+            每平米改造投入 (元/m²)
           </text>
           <text
             x={15}
@@ -85,7 +85,7 @@ export function ParetoChartSvg({
             fontSize={11}
             transform={`rotate(-90 15 ${H / 2})`}
           >
-            年综合能耗 EUI (kWh/m²·a)
+            年耗电量 (kWh/m²·a)
           </text>
 
           {/* Budget Cap */}
@@ -94,43 +94,44 @@ export function ParetoChartSvg({
             y1={mt}
             x2={sx(budgetCap)}
             y2={H - mb}
-            stroke="var(--accent-amber)"
+            stroke="var(--accent-ochre)"
             strokeDasharray="5,4"
-            strokeWidth={1.6}
+            strokeWidth={1.4}
           />
           <text
-            x={sx(budgetCap) - 5}
+            x={sx(budgetCap) - 6}
             y={mt + 12}
             textAnchor="end"
-            fill="var(--accent-amber)"
+            fill="var(--accent-ochre)"
             fontSize={10.5}
             fontWeight={600}
           >
-            预算上限 {budgetCap}
+            预算上限 ¥{budgetCap}
           </text>
 
           {/* Baseline marker */}
           <rect
-            x={sx(0) - 5}
-            y={sy(opt.baseline_eui_kwh_m2) - 5}
-            width={10}
-            height={10}
-            fill="var(--accent-red)"
+            x={sx(0) - 4.5}
+            y={sy(opt.baseline_eui_kwh_m2) - 4.5}
+            width={9}
+            height={9}
+            rx={2}
+            fill="var(--accent-brick)"
             stroke="var(--bg-surface)"
             strokeWidth={1.5}
           />
           <text
             x={sx(0) + 10}
             y={sy(opt.baseline_eui_kwh_m2) + 4}
-            fill="var(--accent-red)"
+            fill="var(--accent-brick)"
             fontSize={10.5}
             fontWeight={600}
           >
-            Baseline ({opt.baseline_eui_kwh_m2})
+            改造前 ({opt.baseline_eui_kwh_m2})
           </text>
 
-          {/* Pareto curve */}
-          <path d={lineD} fill="none" stroke="var(--accent-sky)" strokeWidth={2.3} />
+          {/* Warm terracotta Pareto curve */}
+          <path d={lineD} fill="none" stroke="var(--accent-primary)" strokeWidth={2.2} />
 
           {/* Clickable dots */}
           {ordered.map((s) => {
@@ -138,23 +139,15 @@ export function ParetoChartSvg({
             const cy = sy(s.annual_eui_kwh_m2);
             const isSel = s.solution_id === selectedSolId;
             const isRec = s.solution_id === opt.recommended_solution_id;
-            const r = isSel ? 8.5 : isRec ? 6.5 : 5;
+            const r = isSel ? 8 : isRec ? 6 : 4.8;
             const fill = isSel
-              ? "var(--accent-emerald)"
+              ? "var(--accent-sage)"
               : isRec
-                ? "var(--accent-amber)"
-                : "var(--accent-sky)";
+                ? "var(--accent-ochre)"
+                : "var(--accent-primary)";
             return (
               <g key={s.solution_id} className="cursor-pointer" onClick={() => onSelectSolution(s.solution_id)}>
-                {isSel && (
-                  <circle
-                    cx={cx}
-                    cy={cy}
-                    r={13}
-                    fill="var(--accent-emerald)"
-                    opacity={0.22}
-                  />
-                )}
+                {isSel && <circle cx={cx} cy={cy} r={13} fill="var(--accent-sage)" opacity={0.2} />}
                 <circle
                   className="pareto-dot"
                   data-sol-id={s.solution_id}
@@ -165,7 +158,7 @@ export function ParetoChartSvg({
                   stroke="var(--bg-canvas)"
                   strokeWidth={2}
                 >
-                  <title>{`Solution #${s.solution_id} | EUI ${s.annual_eui_kwh_m2} (-${s.energy_saving_pct}%) | Cost ${s.incremental_cost_cny_m2} CNY/m²`}</title>
+                  <title>{`方案 #${s.solution_id} · 省电 ${s.energy_saving_pct}% · 投入 ¥${s.incremental_cost_cny_m2}/m²`}</title>
                 </circle>
               </g>
             );
@@ -173,27 +166,37 @@ export function ParetoChartSvg({
         </svg>
       </div>
 
-      {/* Stacked energy breakdown */}
+      {/* Editorial muted warm energy breakdown */}
       <div className="space-y-2 text-xs">
         <div className="flex items-center justify-between">
-          <span className="font-medium text-[var(--text-secondary)]">
-            Solution #{selected.solution_id} 分项能耗构成
-          </span>
-          <span className="font-semibold text-[var(--accent-emerald)]">
-            合计 {selected.annual_eui_kwh_m2.toFixed(2)} kWh/m²·a
+          <span className="text-[var(--text-secondary)]">方案 #{selected.solution_id} 耗电构成</span>
+          <span className="font-semibold text-[var(--text-primary)]">
+            {selected.annual_eui_kwh_m2.toFixed(2)} kWh/m²·a
           </span>
         </div>
-        <div className="flex h-3 overflow-hidden rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-          <div style={{ width: `${(selected.heating_eui_kwh_m2 / tot) * 100}%` }} className="bg-orange-500" />
-          <div style={{ width: `${(selected.cooling_eui_kwh_m2 / tot) * 100}%` }} className="bg-sky-400" />
-          <div style={{ width: `${(selected.lighting_eui_kwh_m2 / tot) * 100}%` }} className="bg-yellow-400" />
-          <div style={{ width: `${(plug / tot) * 100}%` }} className="bg-slate-500" />
+        <div className="flex h-2.5 overflow-hidden rounded-full bg-[var(--bg-elevated)]">
+          <div style={{ width: `${(selected.heating_eui_kwh_m2 / tot) * 100}%`, backgroundColor: "#C86D44" }} />
+          <div style={{ width: `${(selected.cooling_eui_kwh_m2 / tot) * 100}%`, backgroundColor: "#5E8B8A" }} />
+          <div style={{ width: `${(selected.lighting_eui_kwh_m2 / tot) * 100}%`, backgroundColor: "#D9A85B" }} />
+          <div style={{ width: `${(plug / tot) * 100}%`, backgroundColor: "#A69B8D" }} />
         </div>
-        <div className="flex flex-wrap gap-4 text-[11.5px] text-[var(--text-secondary)]">
-          <span>🟠 供暖 {selected.heating_eui_kwh_m2.toFixed(2)}</span>
-          <span>🔵 制冷 {selected.cooling_eui_kwh_m2.toFixed(2)}</span>
-          <span>🟡 照明 {selected.lighting_eui_kwh_m2.toFixed(2)}</span>
-          <span>⚪ 设备 {plug.toFixed(2)}</span>
+        <div className="flex flex-wrap gap-5 text-[11.5px] text-[var(--text-secondary)]">
+          <span className="inline-flex items-center gap-1.5">
+            <i className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: "#C86D44" }} />
+            供暖 {selected.heating_eui_kwh_m2.toFixed(1)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <i className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: "#5E8B8A" }} />
+            制冷 {selected.cooling_eui_kwh_m2.toFixed(1)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <i className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: "#D9A85B" }} />
+            照明 {selected.lighting_eui_kwh_m2.toFixed(1)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <i className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: "#A69B8D" }} />
+            设备 {plug.toFixed(1)}
+          </span>
         </div>
       </div>
     </div>

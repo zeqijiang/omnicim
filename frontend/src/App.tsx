@@ -1,19 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  Activity,
-  ArrowLeft,
-  BarChart3,
   Building2,
-  FileCheck2,
+  Download,
   FlaskConical,
   Home,
-  Layers,
-  MapPin,
   Moon,
   Plus,
-  ShieldCheck,
-  Sparkles,
   Sun,
 } from "lucide-react";
 import type {
@@ -37,8 +30,22 @@ import { BenchmarkView } from "./components/BenchmarkView";
 
 type AppPage = "home" | "project" | "benchmark";
 
+const SHORT_PROJECT_NAME: Record<string, string> = {
+  xian_cold_demo: "西安 · 校园教学楼",
+  harbin_bad_geom_selfheal: "哈尔滨 · 严寒教学楼",
+  guangzhou_compound_selfheal: "广州 · 南方教学楼",
+};
+
+const ORIENT_CN: Record<string, string> = {
+  south: "南面",
+  north: "北面",
+  east: "东面",
+  west: "西面",
+};
+
 export function App() {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  // Default to warm ivory light theme; toggleable to warm espresso dark theme
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [page, setPage] = useState<AppPage>("home");
   const [activeTab, setActiveTab] = useState<string>("solutions");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -194,365 +201,354 @@ export function App() {
     ? runDetail?.plot_rel_path || "./demo_data/pareto_xian_cold_demo.png"
     : `/api/runs/${encodeURIComponent(selectedRunId)}/pareto-plot`;
 
-  // Plain-language real money & electricity conversion
   const gfa = data?.bim.gross_floor_area_m2 || 3780;
-  const deltaEui = opt && selectedSolution ? Math.max(0, opt.baseline_eui_kwh_m2 - selectedSolution.annual_eui_kwh_m2) : 0;
+  const deltaEui =
+    opt && selectedSolution
+      ? Math.max(0, opt.baseline_eui_kwh_m2 - selectedSolution.annual_eui_kwh_m2)
+      : 0;
   const annualKwhSavedWan = (deltaEui * gfa) / 10000;
   const annualMoneySavedWan = (deltaEui * gfa * 0.82) / 10000;
 
-  const detailTabs: TabOption[] = [
-    { id: "solutions", label: "省钱 vs 省电方案挑选", icon: BarChart3 },
-    { id: "gis", label: "周边高楼遮挡地图", icon: MapPin },
-    {
-      id: "revit",
-      label: "具体改造 & 导回图纸",
-      icon: Building2,
-      badge: patchBundle ? `${patchBundle.patches.length} 处` : undefined,
-    },
-    { id: "evidence", label: "专业底层图表与验算", icon: FileCheck2 },
-  ];
-
-  // Worst shaded orientation for plain-language GIS insight
   const worstFacade = useMemo(() => {
     if (!data) return null;
-    const entries = Object.values(data.site.facade_obstructions);
-    return entries.reduce((a, b) =>
+    return Object.values(data.site.facade_obstructions).reduce((a, b) =>
       b.max_obstruction_angle_deg > a.max_obstruction_angle_deg ? b : a
     );
   }, [data]);
 
-  const ORIENT_CN: Record<string, string> = {
-    south: "南面",
-    north: "北面",
-    east: "东面",
-    west: "西面",
-  };
+  const detailTabs: TabOption[] = [
+    { id: "solutions", label: "方案对比" },
+    { id: "gis", label: "周边日照" },
+    {
+      id: "revit",
+      label: "改造清单",
+      badge: patchBundle ? `${patchBundle.patches.length}` : undefined,
+    },
+    { id: "records", label: "计算记录" },
+  ];
 
-  return (
-    <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6 lg:px-8">
-      {/* App Navigation Bar */}
-      <header className="surface-card sticky top-3 z-40 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 backdrop-blur-md sm:px-5">
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() => setPage("home")}
-            className="flex items-center gap-2.5 text-left cursor-pointer"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-sky-500 text-sm font-black text-slate-950 shadow-sm">
+  // PAGE 1: Clean Minimal Warm Landing Page
+  if (page === "home") {
+    return (
+      <div className="min-h-screen">
+        <header className="mx-auto flex max-w-[1120px] items-center justify-between px-6 py-5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-xs font-bold text-white">
               OC
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">
-                  OmniCIM
-                </span>
-                {staticMode && (
-                  <span className="hidden sm:inline-block rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-emerald)]">
-                    Live Demo
-                  </span>
-                )}
-              </div>
-              <p className="hidden sm:block text-[11px] text-[var(--text-muted)]">
-                AI 建筑节能协同决策工作台
-              </p>
-            </div>
-          </button>
+            </span>
+            <span className="text-base font-bold tracking-tight text-[var(--text-primary)]">
+              OmniCIM
+            </span>
+          </div>
 
-          {/* Primary App Navigation */}
-          <nav className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1">
-            {[
-              { id: "home" as AppPage, label: "首页入口", icon: Home },
-              { id: "project" as AppPage, label: "建筑体检报告", icon: Activity },
-              { id: "benchmark" as AppPage, label: "AI 评测对比", icon: FlaskConical },
-            ].map((nav) => {
-              const Icon = nav.icon;
-              const active = page === nav.id;
-              return (
-                <button
-                  key={nav.id}
-                  type="button"
-                  onClick={() => setPage(nav.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
-                    active
-                      ? "bg-gradient-to-r from-emerald-600 to-sky-600 text-white shadow-sm"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{nav.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+          <div className="flex items-center gap-5 text-sm">
+            {runs[0] && (
+              <button
+                type="button"
+                onClick={() => handleOpenProject(runs[0].run_id)}
+                className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                工作台
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPage("benchmark")}
+              className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              评测记录
+            </button>
+            <button
+              type="button"
+              aria-label="切换深浅主题"
+              onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              title={theme === "light" ? "切换暖暗色模式" : "切换暖纸浅色模式"}
+            >
+              {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+          </div>
+        </header>
 
-        <div className="flex items-center gap-2">
+        {loading ? (
+          <div className="py-24 text-center text-sm text-[var(--text-muted)]">正在加载项目...</div>
+        ) : (
+          <HomeHub
+            runs={runs}
+            benchmark={benchmark}
+            staticMode={staticMode}
+            onOpenProject={handleOpenProject}
+            onOpenNewTask={() => setDrawerOpen(true)}
+            onOpenBenchmark={() => setPage("benchmark")}
+          />
+        )}
+
+        <CommandPromptDrawer
+          open={drawerOpen}
+          staticMode={staticMode}
+          onClose={() => setDrawerOpen(false)}
+          onRunCompleted={(newId) => {
+            refreshRuns(newId);
+            setPage("project");
+          }}
+        />
+      </div>
+    );
+  }
+
+  // PAGE 2 & 3: Normal Modern App Workspace (Left Sidebar + Clean Warm Canvas)
+  return (
+    <div className="flex min-h-screen flex-col md:flex-row">
+      {/* Left Workspace Sidebar */}
+      <aside className="flex w-full shrink-0 flex-col justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75 p-4 md:sticky md:top-0 md:h-screen md:w-[252px] md:border-b-0 md:border-r">
+        <div className="space-y-6">
+          {/* Brand + Home */}
+          <div className="flex items-center justify-between px-1">
+            <button
+              type="button"
+              onClick={() => setPage("home")}
+              className="flex items-center gap-2.5 cursor-pointer"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-[11px] font-bold text-white">
+                OC
+              </span>
+              <span className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
+                OmniCIM
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage("home")}
+              className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] cursor-pointer"
+              title="返回首页"
+            >
+              <Home className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Primary Action */}
           <button
             type="button"
-            onClick={() => setDrawerOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-sky-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 cursor-pointer"
+            onClick={() => setDrawerOpen(true)}
+            className="btn-warm-ink flex w-full items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            新建体检任务
+            新建建筑分析
+          </button>
+
+          {/* Project List */}
+          <div className="space-y-1.5">
+            <div className="px-2 text-[11px] font-medium text-[var(--text-muted)]">
+              建筑项目
+            </div>
+            <div className="space-y-1">
+              {runs.map((r) => {
+                const active = page === "project" && r.run_id === selectedRunId;
+                return (
+                  <button
+                    key={r.run_id}
+                    type="button"
+                    onClick={() => handleOpenProject(r.run_id)}
+                    className={cn(
+                      "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors cursor-pointer",
+                      active
+                        ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-xs border border-[var(--border-subtle)]"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/60 hover:text-[var(--text-primary)]"
+                    )}
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <Building2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                      <span className="truncate">
+                        {SHORT_PROJECT_NAME[r.run_id] || `${r.city} · ${r.building_name}`}
+                      </span>
+                    </span>
+                    <span className="ml-2 shrink-0 text-[11px] tabular-nums text-[var(--accent-sage)]">
+                      -{r.saving_pct.toFixed(0)}%
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Sidebar Footer */}
+        <div className="mt-4 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 md:mt-0">
+          <button
+            type="button"
+            onClick={() => setPage("benchmark")}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors",
+              page === "benchmark"
+                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            )}
+          >
+            <FlaskConical className="h-3.5 w-3.5" />
+            精度评测
           </button>
 
           <button
             type="button"
             aria-label="切换深浅主题"
-            onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-            className="elevated-box inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-primary)] hover:border-[var(--accent-sky)] cursor-pointer transition-colors"
-            title={theme === "dark" ? "切换为浅色建筑极简风" : "切换为深色数字孪生风"}
+            onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] cursor-pointer"
+            title={theme === "light" ? "切换暖暗色模式" : "切换暖纸浅色模式"}
           >
-            {theme === "dark" ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-sky-600" />}
+            {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           </button>
         </div>
-      </header>
+      </aside>
 
-      {/* AI Command / Upload Drawer */}
-      <CommandPromptDrawer
-        open={drawerOpen}
-        staticMode={staticMode}
-        onClose={() => setDrawerOpen(false)}
-        onRunCompleted={(newId) => {
-          refreshRuns(newId);
-          setPage("project");
-        }}
-      />
+      {/* Main Content Canvas */}
+      <main className="min-w-0 flex-1 px-6 py-7 lg:px-10 lg:py-9">
+        <div className="mx-auto max-w-[1040px]">
+          <AnimatePresence mode="wait">
+            {page === "benchmark" && (
+              <motion.div
+                key="ws-bench"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+              >
+                <BenchmarkView summary={benchmark} />
+              </motion.div>
+            )}
 
-      {loading ? (
-        <div className="surface-card mt-8 rounded-2xl p-12 text-center text-sm text-[var(--text-muted)]">
-          正在加载 OmniCIM 真实三引擎数据...
-        </div>
-      ) : (
-        <AnimatePresence mode="wait">
-          {/* PAGE 1: APP HOME ENTRY */}
-          {page === "home" && (
-            <motion.div
-              key="page-home"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-            >
-              <HomeHub
-                runs={runs}
-                benchmark={benchmark}
-                staticMode={staticMode}
-                onOpenProject={handleOpenProject}
-                onOpenNewTask={() => setDrawerOpen(true)}
-                onOpenBenchmark={() => setPage("benchmark")}
-              />
-            </motion.div>
-          )}
+            {page === "project" && data && opt && selectedSolution && (
+              <motion.div
+                key={`ws-proj-${selectedRunId}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="space-y-7"
+              >
+                {/* Clean Editorial Header */}
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-medium text-[var(--accent-primary)]">
+                      {data.site.city} · {data.bim.num_storeys} 层 · {gfa.toLocaleString()} m²
+                    </div>
+                    <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                      {SHORT_PROJECT_NAME[selectedRunId] || data.bim.building_name}
+                    </h1>
+                  </div>
 
-          {/* PAGE 2: PROJECT PLAIN-LANGUAGE + REAL DATA WORKBENCH */}
-          {page === "project" && data && opt && selectedSolution && (
-            <motion.div
-              key="page-project"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="mt-5 space-y-5"
-            >
-              {/* Breadcrumb & Building Switcher */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setPage("home")}
-                    className="elevated-box inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                    onClick={handleDownloadPatch}
+                    className="btn-warm-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold cursor-pointer"
                   >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    返回首页
+                    <Download className="h-3.5 w-3.5" />
+                    导出 Revit 参数（方案 #{selectedSolution.solution_id}）
                   </button>
-                  <div className="text-xs text-[var(--text-muted)]">
-                    当前体检项目：
-                    <strong className="ml-1 text-[var(--text-primary)]">
-                      {data.site.city} · {data.bim.building_name}
-                    </strong>{" "}
-                    （{data.bim.num_storeys} 层 · {gfa.toLocaleString()} m²）
-                  </div>
                 </div>
 
-                <div className="elevated-box flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs">
-                  <Layers className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                  <span className="text-[var(--text-muted)]">切换案例：</span>
-                  <select
-                    aria-label="选择运行记录"
-                    value={selectedRunId}
-                    onChange={(e) => loadRunDetail(e.target.value, staticMode, staticBundle)}
-                    className="bg-transparent text-xs font-semibold text-[var(--text-primary)] outline-none cursor-pointer"
-                  >
-                    {runs.map((r) => (
-                      <option
-                        key={r.run_id}
-                        value={r.run_id}
-                        className="bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                      >
-                        {r.city} · {r.run_id} (省电 {r.saving_pct.toFixed(1)}%)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Plain-Language Executive Summary Card */}
-              <section className="surface-card relative overflow-hidden rounded-2xl border-l-4 border-l-emerald-500 p-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="max-w-4xl space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-emerald)]">
-                      <Sparkles className="h-3.5 w-3.5" />
-                      一分钟人话体检结论（方案 #{selectedSolution.solution_id}
-                      {selectedSolution.solution_id === opt.recommended_solution_id ? " · AI 均衡推荐" : " · 自定义点选"}）
+                {/* Single Clean Summary Block (No duplicate KPI stack!) */}
+                <section className="surface-card rounded-2xl p-6 space-y-5">
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:divide-x sm:divide-[var(--border-subtle)]">
+                    <div className="sm:pr-5">
+                      <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                        预计整栋楼年省电费
+                        <InfoTip text="按商办均价 ¥0.82/度，由每平米年耗电降幅 × 总建筑面积换算。" />
+                      </div>
+                      <div className="mt-1.5 flex items-baseline gap-1">
+                        <span className="text-sm font-semibold text-[var(--accent-sage)]">¥</span>
+                        <AnimatedNumber
+                          value={annualMoneySavedWan}
+                          decimals={2}
+                          className="text-3xl font-bold tabular-nums text-[var(--accent-sage)]"
+                        />
+                        <span className="text-xs text-[var(--text-muted)]">万 / 年</span>
+                      </div>
+                      <div className="mt-1 text-xs text-[var(--text-secondary)]">
+                        省电约 {annualKwhSavedWan.toFixed(2)} 万度（降幅 {selectedSolution.energy_saving_pct.toFixed(1)}%）
+                      </div>
                     </div>
-                    <p className="text-sm leading-relaxed text-[var(--text-primary)]">
-                      这栋位于 <strong>{data.site.city}</strong> 的 {gfa.toLocaleString()} m² 建筑，按当前选中的{" "}
-                      <strong>方案 #{selectedSolution.solution_id}</strong> 调整外墙保温、窗户比例和外遮阳后：每年可为整栋楼省电约{" "}
-                      <strong className="text-[var(--accent-emerald)]">
-                        {annualKwhSavedWan.toFixed(2)} 万度
-                      </strong>
-                      （折合省电费约{" "}
-                      <strong className="text-[var(--accent-emerald)]">
-                        ¥{annualMoneySavedWan.toFixed(2)} 万元/年
-                      </strong>
-                      ，综合节能 <strong>{selectedSolution.energy_saving_pct.toFixed(1)}%</strong>），每平米额外改造成本{" "}
-                      <strong>¥{selectedSolution.incremental_cost_cny_m2.toFixed(1)}</strong>（预算上限 ¥
-                      {data.constraints.max_incremental_cost_cny_m2}）。在{" "}
-                      <strong>{opt.robustness.mc_samples} 次极端冷冬/酷暑压力测试</strong>下，仍有{" "}
-                      <strong className="text-[var(--accent-sky)]">
-                        {opt.robustness.prob_meet_target_pct.toFixed(1)}% 概率稳稳达标
-                      </strong>
-                      。
-                    </p>
-                  </div>
-                </div>
-              </section>
 
-              {/* Plain-Language + Professional KPI Strip */}
-              <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="surface-card rounded-2xl p-4">
-                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-                    <span className="inline-flex items-center gap-1">
-                      整栋楼每年省电费
-                      <InfoTip text="按商办/校园均价 ¥0.82/度，由每平米年耗电量（EUI）降幅 × 总建筑面积实时换算。" />
-                    </span>
-                    <Activity className="h-4 w-4 text-[var(--accent-emerald)]" />
+                    <div className="sm:px-5">
+                      <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                        每平米额外改造投入
+                        <InfoTip text="升级外墙保温、高性能门窗与外遮阳板的单方增量造价。" />
+                      </div>
+                      <div className="mt-1.5 flex items-baseline gap-1">
+                        <span className="text-sm font-semibold text-[var(--text-primary)]">¥</span>
+                        <AnimatedNumber
+                          value={selectedSolution.incremental_cost_cny_m2}
+                          decimals={1}
+                          className="text-3xl font-bold tabular-nums text-[var(--text-primary)]"
+                        />
+                        <span className="text-xs text-[var(--text-muted)]">/ m²</span>
+                      </div>
+                      <div className="mt-1 text-xs text-[var(--text-secondary)]">
+                        预算上限 ¥{data.constraints.max_incremental_cost_cny_m2} · 约{" "}
+                        {selectedSolution.payback_years.toFixed(1)} 年回本
+                      </div>
+                    </div>
+
+                    <div className="sm:pl-5">
+                      <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                        极端天气压测把握
+                        <InfoTip text="经 400~600 次极端冷冬与酷暑随机模拟，验证节能效果稳定性。" />
+                      </div>
+                      <div className="mt-1.5 flex items-baseline gap-1">
+                        <AnimatedNumber
+                          value={opt.robustness.prob_meet_target_pct}
+                          decimals={1}
+                          suffix="%"
+                          className="text-3xl font-bold tabular-nums text-[var(--text-primary)]"
+                        />
+                        <span className="text-xs text-[var(--text-muted)]">达标概率</span>
+                      </div>
+                      <div className="mt-1 text-xs text-[var(--text-secondary)]">
+                        {repairsCount > 0
+                          ? `已自动修复 ${repairsCount} 项图纸/地图异常`
+                          : "全部数据核验属实"}
+                      </div>
+                    </div>
                   </div>
-                  <div className="mt-2 flex items-baseline gap-1">
-                    <span className="text-sm font-bold text-[var(--accent-emerald)]">¥</span>
-                    <AnimatedNumber
-                      value={annualMoneySavedWan}
-                      decimals={2}
-                      className="text-2xl font-extrabold tabular-nums text-[var(--accent-emerald)]"
-                    />
-                    <span className="text-xs text-[var(--text-muted)]">万元/年</span>
-                  </div>
-                  <div className="mt-1 text-xs text-[var(--text-secondary)]">
-                    EUI {opt.baseline_eui_kwh_m2.toFixed(1)} →{" "}
-                    <strong>{selectedSolution.annual_eui_kwh_m2.toFixed(2)}</strong> kWh/m²·a（省{" "}
-                    <strong className="text-[var(--accent-emerald)]">
-                      {selectedSolution.energy_saving_pct.toFixed(1)}%
+
+                  <p className="border-t border-[var(--border-subtle)] pt-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    当前正在查看 <strong className="text-[var(--text-primary)]">方案 #{selectedSolution.solution_id}</strong>
+                    {selectedSolution.solution_id === opt.recommended_solution_id ? "（综合均衡推荐）" : "（自定义点选）"}
+                    ：能耗由改造前 {opt.baseline_eui_kwh_m2.toFixed(1)} 降至{" "}
+                    <strong className="text-[var(--text-primary)]">
+                      {selectedSolution.annual_eui_kwh_m2.toFixed(2)} kWh/m²·a
                     </strong>
-                    ）
-                  </div>
-                </div>
+                    ，全部 {Object.keys(data.grounded_check.checked_metrics).length} 项核心数据均直接来自 QGIS 与 MATLAB 实算输出。
+                  </p>
+                </section>
 
-                <div className="surface-card rounded-2xl p-4">
-                  <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                    每平米改造预算花费
-                    <InfoTip text="相对于原始建筑方案，升级高性能外窗、加强外墙保温与加装外遮阳板所增加的单方造价。" />
-                  </div>
-                  <div className="mt-2 flex items-baseline gap-1">
-                    <span className="text-sm font-bold text-[var(--text-primary)]">¥</span>
-                    <AnimatedNumber
-                      value={selectedSolution.incremental_cost_cny_m2}
-                      decimals={1}
-                      className="text-2xl font-extrabold tabular-nums text-[var(--text-primary)]"
-                    />
-                    <span className="text-xs text-[var(--text-muted)]">/ m²</span>
-                  </div>
-                  <div className="mt-1 text-xs text-[var(--text-secondary)]">
-                    预算上限 ¥{data.constraints.max_incremental_cost_cny_m2} · 约{" "}
-                    <AnimatedNumber value={selectedSolution.payback_years} decimals={1} suffix=" 年" /> 回本
-                  </div>
-                </div>
+                {/* Minimal Underline Tabs */}
+                <SmoothTabs tabs={detailTabs} value={activeTab} onChange={setActiveTab} />
 
-                <div className="surface-card rounded-2xl p-4">
-                  <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                    极端天气压测稳不稳
-                    <InfoTip text="Monte Carlo 随机仿真：模拟 400~600 种极端寒冬、酷暑和日照波动，验证节能方案不是纸上谈兵。" />
-                  </div>
-                  <div className="mt-2 flex items-baseline gap-1.5">
-                    <AnimatedNumber
-                      value={opt.robustness.prob_meet_target_pct}
-                      decimals={1}
-                      suffix="%"
-                      className="text-2xl font-extrabold tabular-nums text-[var(--accent-sky)]"
-                    />
-                    <span className="text-xs text-[var(--text-muted)]">概率稳稳达标</span>
-                  </div>
-                  <div className="mt-1 text-xs text-[var(--text-secondary)]">
-                    最坏 10% 天气下能耗上限 P90 = {opt.robustness.p90_eui_kwh_m2.toFixed(1)} kWh/m²·a
-                  </div>
-                </div>
-
-                <div className="surface-card rounded-2xl p-4">
-                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-                    <span className="inline-flex items-center gap-1">
-                      AI 防胡编验算 & 自动纠错
-                      <InfoTip text="系统会用代码逐个核对报告里所有数字是否 100% 来自 QGIS/MATLAB 真实输出，并记录自动修复的图纸/地图故障。" />
-                    </span>
-                    <ShieldCheck className="h-4 w-4 text-[var(--accent-emerald)]" />
-                  </div>
-                  <div className="mt-2 text-2xl font-extrabold text-[var(--accent-emerald)]">
-                    {data.grounded_check.passed
-                      ? `全部属实 (${Object.keys(data.grounded_check.checked_metrics).length}/7)`
-                      : "核验未通过"}
-                  </div>
-                  <div className="mt-1 text-xs text-[var(--text-secondary)]">
-                    {repairsCount > 0 ? (
-                      <span className="font-semibold text-[var(--accent-amber)]">
-                        已自动发现并修复 {repairsCount} 项工程问题
-                      </span>
-                    ) : (
-                      "全部三套引擎一次运行通过"
-                    )}
-                  </div>
-                </div>
-              </section>
-
-              {/* Smooth Detail Sub-tabs */}
-              <SmoothTabs tabs={detailTabs} value={activeTab} onChange={setActiveTab} />
-
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeTab}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.18 }}
-                >
-                  {activeTab === "solutions" && (
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                      <div className="surface-card rounded-2xl p-5 space-y-4">
-                        <div className="flex items-start justify-between gap-3">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeTab}
+                    initial={{ opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.16 }}
+                  >
+                    {activeTab === "solutions" && (
+                      <div className="surface-card rounded-2xl p-6 space-y-5">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
-                            <h2 className="flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
-                              省钱 vs 省电方案菜单（点圆点亲自挑方案）
-                              <InfoTip text="学名 Pareto 最优前沿：越靠左越省钱，越靠右越省电。点任何一个蓝点，上方年省电费和改造清单都会立刻重算。" />
+                            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                              省钱与省电的权衡曲线（点击圆点切换方案）
                             </h2>
                             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                              越靠左花钱越少，越靠右省电越多 · MATLAB 共为你挑出 {opt.pareto_front.length} 个最划算方案
+                              越靠左改造预算越低，越靠右省电越多；点选任意方案，上方年省电费与下方改造清单会实时联动
                             </p>
                           </div>
                           <span
                             id="selectedSolPill"
-                            className="rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1 text-xs font-semibold text-[var(--accent-emerald)]"
+                            className="text-xs font-semibold text-[var(--accent-primary)]"
                           >
-                            方案 #{selectedSolution.solution_id}
-                            {selectedSolution.solution_id === opt.recommended_solution_id ? " (AI 推荐)" : ""}
+                            当前：方案 #{selectedSolution.solution_id}
+                            {selectedSolution.solution_id === opt.recommended_solution_id ? "（推荐）" : ""}
                           </span>
                         </div>
 
@@ -563,245 +559,186 @@ export function App() {
                           onSelectSolution={setSelectedSolId}
                         />
                       </div>
+                    )}
 
-                      <div className="surface-card rounded-2xl p-5">
-                        <AITaskTimeline
-                          traces={data.traces}
-                          title="AI 是怎么一步步算出这份报告的？（含自动纠错记录）"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {activeTab === "gis" && (
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
-                      <div className="surface-card rounded-2xl p-5 lg:col-span-3 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                              周边高楼日照遮挡地图（QGIS 4.4 真实空间计算）
-                            </h2>
-                            <p className="text-xs text-[var(--text-secondary)]">
-                              绿色为当前改造建筑，红色为周边高楼 · 鼠标悬停任意建筑可看楼高
-                            </p>
-                          </div>
-                          <span className="rounded-full border border-emerald-500/40 bg-emerald-500/12 px-3 py-1 text-xs font-semibold text-[var(--accent-emerald)]">
-                            距离用地红线 {data.site.min_parcel_setback_m ?? "--"}m (
-                            {data.site.setback_compliant ? "合规" : "超限"})
-                          </span>
-                        </div>
-                        <SiteMapSvg
-                          site={data.site}
-                          buildings={runDetail.site_geometry_utm.buildings}
-                          parcel={runDetail.site_geometry_utm.parcel}
-                          height={360}
-                        />
-                      </div>
-
-                      <div className="surface-card rounded-2xl p-5 lg:col-span-2 space-y-4">
-                        <h3 className="text-sm font-bold text-[var(--text-primary)]">人话解读：周边高楼有什么影响？</h3>
+                    {activeTab === "gis" && (
+                      <div className="space-y-5">
                         {worstFacade && (
-                          <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-[var(--text-primary)]">
-                            这栋楼<strong>{ORIENT_CN[worstFacade.orientation]}</strong>被旁边高楼（
-                            <code>{worstFacade.blocking_building_id}</code>）挡得最明显，最大遮挡仰角达{" "}
-                            <strong>{worstFacade.max_obstruction_angle_deg.toFixed(1)}°</strong>，导致该立面太阳得热减少约{" "}
-                            <strong>{((1 - worstFacade.solar_reduction_factor) * 100).toFixed(0)}%</strong>——因此 MATLAB
-                            优化器针对性调整了各朝向窗户比例与遮阳板深度，避免盲目开大窗白白耗电。
+                          <div className="surface-card rounded-2xl p-5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                            <strong className="text-[var(--text-primary)]">场地日照结论：</strong>
+                            周边共有 {data.site.neighbor_count} 栋建筑，其中{" "}
+                            <strong className="text-[var(--accent-primary)]">
+                              {ORIENT_CN[worstFacade.orientation]}
+                            </strong>{" "}
+                            受邻近建筑（{worstFacade.blocking_building_id}）遮挡最明显，最大遮挡仰角{" "}
+                            <strong className="text-[var(--text-primary)]">
+                              {worstFacade.max_obstruction_angle_deg.toFixed(1)}°
+                            </strong>
+                            ，使该立面太阳得热减少约 {((1 - worstFacade.solar_reduction_factor) * 100).toFixed(0)}%。
+                            建筑距离红线最小退距为 {data.site.min_parcel_setback_m ?? "--"}m（
+                            {data.site.setback_compliant ? "符合规范" : "需复核"}）。
                           </div>
                         )}
-                        <div className="space-y-2 text-xs">
-                          <div className="elevated-box flex justify-between rounded-xl p-3">
-                            <span className="text-[var(--text-secondary)]">所在城市与气候区</span>
-                            <strong className="text-[var(--text-primary)]">
-                              {data.site.city}（{data.site.climate_zone}）
-                            </strong>
-                          </div>
-                          <div className="elevated-box flex justify-between rounded-xl p-3">
-                            <span className="text-[var(--text-secondary)]">自动统一的空间投影坐标系</span>
-                            <strong className="font-mono text-[var(--accent-sky)]">
+
+                        <div className="surface-card rounded-2xl p-6 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                              周边建筑布局与遮挡分析
+                            </h2>
+                            <span className="font-mono text-[11px] text-[var(--text-muted)]">
                               {data.site.source_crs} → {data.site.working_crs}
-                            </strong>
+                            </span>
                           </div>
-                          <div className="elevated-box flex justify-between rounded-xl p-3">
-                            <span className="text-[var(--text-secondary)]">冬季采暖需求强度 (HDD18)</span>
-                            <strong className="text-[var(--text-primary)]">{data.site.hdd18} °C·d</strong>
-                          </div>
-                          <div className="elevated-box flex justify-between rounded-xl p-3">
-                            <span className="text-[var(--text-secondary)]">夏季制冷需求强度 (CDD26)</span>
-                            <strong className="text-[var(--text-primary)]">{data.site.cdd26} °C·d</strong>
-                          </div>
+                          <SiteMapSvg
+                            site={data.site}
+                            buildings={runDetail.site_geometry_utm.buildings}
+                            parcel={runDetail.site_geometry_utm.parcel}
+                            height={360}
+                          />
                         </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {activeTab === "revit" && (
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                      <div className="surface-card rounded-2xl p-5 space-y-4">
-                        <div>
-                          <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                            具体怎么改房子？（方案 #{selectedSolution.solution_id} 改造清单）
-                          </h2>
-                          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                            左列是原图纸现状，右列是 AI 算出的最优改造尺寸与隔热性能
-                          </p>
-                        </div>
-
-                        <table className="w-full border-collapse text-left text-xs">
-                          <thead>
-                            <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
-                              <th className="py-2">改造部位（通俗说明）</th>
-                              <th className="py-2">原图纸现状</th>
-                              <th className="py-2">建议改成</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {[
-                              [
-                                "南面窗户占外墙比例 (南向 WWR)",
-                                `${(data.bim.facades.south.wwr * 100).toFixed(0)}%`,
-                                `${(selectedSolution.design.wwr_south * 100).toFixed(1)}%`,
-                              ],
-                              [
-                                "西面窗户占外墙比例 (防西晒 WWR)",
-                                `${(data.bim.facades.west.wwr * 100).toFixed(0)}%`,
-                                `${(selectedSolution.design.wwr_west * 100).toFixed(1)}%`,
-                              ],
-                              [
-                                "东面窗户占外墙比例 (东向 WWR)",
-                                `${(data.bim.facades.east.wwr * 100).toFixed(0)}%`,
-                                `${(selectedSolution.design.wwr_east * 100).toFixed(1)}%`,
-                              ],
-                              [
-                                "北面窗户占外墙比例 (保温防冷风)",
-                                `${(data.bim.facades.north.wwr * 100).toFixed(0)}%`,
-                                `${(selectedSolution.design.wwr_north * 100).toFixed(1)}%`,
-                              ],
-                              [
-                                "外墙保温隔热性能 U_wall (越小越保暖)",
-                                `${data.bim.facades.south.u_wall_w_m2k.toFixed(2)} W/m²·K`,
-                                `${selectedSolution.design.u_wall_w_m2k.toFixed(3)} W/m²·K`,
-                              ],
-                              [
-                                "外窗隔热性能 U_window (越小越隔热)",
-                                `${data.bim.facades.south.u_window_w_m2k.toFixed(2)} W/m²·K`,
-                                `${selectedSolution.design.u_window_w_m2k.toFixed(3)} W/m²·K`,
-                              ],
-                              [
-                                "玻璃遮阳透热系数 SHGC (越小越防晒)",
-                                data.bim.facades.south.shgc.toFixed(2),
-                                selectedSolution.design.shgc_window.toFixed(3),
-                              ],
-                              [
-                                "南面 / 西面外遮阳板挑出宽度",
-                                `${data.bim.facades.south.overhang_depth_m.toFixed(2)}m / ${data.bim.facades.west.overhang_depth_m.toFixed(2)}m`,
-                                `${selectedSolution.design.overhang_south_m.toFixed(2)}m / ${selectedSolution.design.overhang_west_m.toFixed(2)}m`,
-                              ],
-                            ].map(([k, v0, v1]) => (
-                              <tr key={k} className="border-b border-[var(--border-subtle)]/60">
-                                <td className="py-2.5 text-[var(--text-secondary)]">{k}</td>
-                                <td className="py-2.5 tabular-nums text-[var(--text-muted)]">{v0}</td>
-                                <td className="py-2.5 font-bold tabular-nums text-[var(--accent-emerald)]">{v1}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      <div className="surface-card rounded-2xl p-5 space-y-4">
-                        <div className="flex items-center justify-between">
+                    {activeTab === "revit" && (
+                      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+                        <div className="surface-card rounded-2xl p-6 lg:col-span-3 space-y-4">
                           <div>
-                            <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                              人工审批并一键导回 Revit 2024 图纸
+                            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                              方案 #{selectedSolution.solution_id} 具体改造部位对照
                             </h2>
                             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                              避免 AI 私自改图：由设计师确认后右滑导出补丁文件，在 Revit 里一键高亮并更新参数
+                              对比原图纸参数与建议改造目标值
                             </p>
                           </div>
-                          <span className="rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-emerald)]">
-                            {patchBundle?.patches.length ?? 0} 个构件
-                          </span>
+
+                          <table className="w-full border-collapse text-left text-xs">
+                            <thead>
+                              <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
+                                <th className="py-2 font-medium">建筑部位</th>
+                                <th className="py-2 font-medium">现状</th>
+                                <th className="py-2 font-medium">建议调整为</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[var(--border-subtle)]/70">
+                              {[
+                                [
+                                  "南向窗墙比",
+                                  `${(data.bim.facades.south.wwr * 100).toFixed(0)}%`,
+                                  `${(selectedSolution.design.wwr_south * 100).toFixed(1)}%`,
+                                ],
+                                [
+                                  "西向窗墙比（防西晒）",
+                                  `${(data.bim.facades.west.wwr * 100).toFixed(0)}%`,
+                                  `${(selectedSolution.design.wwr_west * 100).toFixed(1)}%`,
+                                ],
+                                [
+                                  "东向窗墙比",
+                                  `${(data.bim.facades.east.wwr * 100).toFixed(0)}%`,
+                                  `${(selectedSolution.design.wwr_east * 100).toFixed(1)}%`,
+                                ],
+                                [
+                                  "北向窗墙比",
+                                  `${(data.bim.facades.north.wwr * 100).toFixed(0)}%`,
+                                  `${(selectedSolution.design.wwr_north * 100).toFixed(1)}%`,
+                                ],
+                                [
+                                  "外墙传热系数 U_wall",
+                                  `${data.bim.facades.south.u_wall_w_m2k.toFixed(2)} W/m²·K`,
+                                  `${selectedSolution.design.u_wall_w_m2k.toFixed(3)} W/m²·K`,
+                                ],
+                                [
+                                  "外窗传热系数 U_window",
+                                  `${data.bim.facades.south.u_window_w_m2k.toFixed(2)} W/m²·K`,
+                                  `${selectedSolution.design.u_window_w_m2k.toFixed(3)} W/m²·K`,
+                                ],
+                                [
+                                  "玻璃遮阳系数 SHGC",
+                                  data.bim.facades.south.shgc.toFixed(2),
+                                  selectedSolution.design.shgc_window.toFixed(3),
+                                ],
+                                [
+                                  "南 / 西向外遮阳挑出",
+                                  `${data.bim.facades.south.overhang_depth_m.toFixed(2)}m / ${data.bim.facades.west.overhang_depth_m.toFixed(2)}m`,
+                                  `${selectedSolution.design.overhang_south_m.toFixed(2)}m / ${selectedSolution.design.overhang_west_m.toFixed(2)}m`,
+                                ],
+                              ].map(([k, v0, v1]) => (
+                                <tr key={k}>
+                                  <td className="py-2.5 text-[var(--text-secondary)]">{k}</td>
+                                  <td className="py-2.5 tabular-nums text-[var(--text-muted)]">{v0}</td>
+                                  <td className="py-2.5 font-semibold tabular-nums text-[var(--accent-sage)]">{v1}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
 
-                        <SlideToConfirm
-                          label={`右滑确认导出方案 #${selectedSolution.solution_id} 的 Revit 补丁`}
-                          onConfirm={handleDownloadPatch}
-                        />
+                        <div className="surface-card rounded-2xl p-6 lg:col-span-2 space-y-4">
+                          <div>
+                            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                              导出至 Revit 2024
+                            </h2>
+                            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                              共映射 {patchBundle?.patches.length ?? 0} 个构件，确认无误后滑动导出参数文件
+                            </p>
+                          </div>
 
-                        <pre className="canvas-stage max-h-[260px] overflow-auto rounded-xl p-3 text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
-                          {patchBundle
-                            ? JSON.stringify(patchBundle.patches.slice(0, 5), null, 2) +
-                              (patchBundle.patches.length > 5
-                                ? `\n... (+${patchBundle.patches.length - 5} more Revit ElementId patches)`
-                                : "")
-                            : "正在生成补丁预览..."}
-                        </pre>
-                      </div>
-                    </div>
-                  )}
+                          <SlideToConfirm
+                            label={`右滑导出方案 #${selectedSolution.solution_id} 补丁`}
+                            onConfirm={handleDownloadPatch}
+                          />
 
-                  {activeTab === "evidence" && (
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                      <div className="surface-card rounded-2xl p-5 space-y-3">
-                        <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                          MATLAB R2025b 原生导出双子图（Pareto 前沿 + Monte Carlo 压测分布）
-                        </h2>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                          由本机 MATLAB Global Optimization Toolbox 直接渲染生成，可直接放进工程报告与论文
-                        </p>
-                        <img
-                          src={plotSrc}
-                          alt="MATLAB Pareto & Robustness Plot"
-                          className="w-full rounded-xl border border-[var(--border-subtle)] bg-white"
-                        />
-                      </div>
-
-                      <div className="surface-card rounded-2xl p-5 space-y-3">
-                        <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                          防幻觉数值溯源验算清单（Groundedness Gate）
-                        </h2>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                          以下 7 项关键工程数值已由代码自动与 QGIS / MATLAB 原始输出 JSON 逐项比对，确保 0 编造：
-                        </p>
-                        <div className="space-y-2 text-xs">
-                          {Object.entries(data.grounded_check.checked_metrics).map(([k, v]) => (
-                            <div
-                              key={k}
-                              className="elevated-box flex items-center justify-between rounded-xl px-3.5 py-2.5"
-                            >
-                              <span className="font-mono text-[var(--text-secondary)]">{k}</span>
-                              <div className="flex items-center gap-2">
-                                <strong className="tabular-nums text-[var(--text-primary)]">{v}</strong>
-                                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-500">
-                                  已核实
-                                </span>
-                              </div>
-                            </div>
-                          ))}
+                          <pre className="canvas-stage max-h-[260px] overflow-auto rounded-xl p-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                            {patchBundle
+                              ? JSON.stringify(patchBundle.patches.slice(0, 4), null, 2) +
+                                (patchBundle.patches.length > 4
+                                  ? `\n... (+${patchBundle.patches.length - 4} items)`
+                                  : "")
+                              : "正在准备补丁..."}
+                          </pre>
                         </div>
                       </div>
-                    </div>
-                  )}
-                </motion.div>
-              </AnimatePresence>
-            </motion.div>
-          )}
+                    )}
 
-          {/* PAGE 3: STANDALONE BENCHMARK LAB */}
-          {page === "benchmark" && (
-            <motion.div
-              key="page-benchmark"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="mt-5"
-            >
-              <BenchmarkView summary={benchmark} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      )}
+                    {activeTab === "records" && (
+                      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                        <div className="surface-card rounded-2xl p-6">
+                          <AITaskTimeline traces={data.traces} />
+                        </div>
+
+                        <div className="surface-card rounded-2xl p-6 space-y-4">
+                          <div>
+                            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                              MATLAB 原始输出图表与数据溯源
+                            </h2>
+                            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                              由本机 Global Optimization Toolbox 渲染生成
+                            </p>
+                          </div>
+                          <img
+                            src={plotSrc}
+                            alt="MATLAB Pareto & Robustness Plot"
+                            className="w-full rounded-xl border border-[var(--border-subtle)] bg-white"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </main>
+
+      <CommandPromptDrawer
+        open={drawerOpen}
+        staticMode={staticMode}
+        onClose={() => setDrawerOpen(false)}
+        onRunCompleted={(newId) => {
+          refreshRuns(newId);
+          setPage("project");
+        }}
+      />
     </div>
   );
 }

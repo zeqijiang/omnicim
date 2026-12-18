@@ -1,16 +1,5 @@
 import { motion } from "motion/react";
-import {
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  Cpu,
-  FlaskConical,
-  MapPin,
-  PlusCircle,
-  ShieldCheck,
-  Sparkles,
-  Zap,
-} from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import type { BenchmarkSummary, RunListItem } from "../types/cim";
 
 interface HomeHubProps {
@@ -22,64 +11,23 @@ interface HomeHubProps {
   onOpenBenchmark: () => void;
 }
 
-const CASE_STORY: Record<
-  string,
-  { badge: string; title: string; subtitle: string; highlight: string }
-> = {
+const CASE_META: Record<string, { cityTag: string; title: string; summary: string }> = {
   xian_cold_demo: {
-    badge: "寒冷地区 · 常规改造",
-    title: "西安 · 校园教学楼节能改造",
-    subtitle: "5 层 3,780㎡ 教学楼，结合周边 5 栋高楼遮挡，在 ¥260/㎡ 预算内寻找最划算改造方案。",
-    highlight: "自动转换地图坐标系，综合节能 17.0%",
+    cityTag: "西安 · 寒冷地区",
+    title: "校园教学楼常规节能改造",
+    summary: "结合周边五栋建筑遮挡，在每平米 260 元预算内平衡采暖、制冷与采光。",
   },
   harbin_bad_geom_selfheal: {
-    badge: "严寒地区 · 地图故障自修复",
-    title: "哈尔滨 · 严寒教学楼（画歪地图自愈）",
-    subtitle: "故意注入自相交多边形错误，演示 AI 如何自动调用 QGIS 修复拓扑并求出最优保温方案。",
-    highlight: "自动修复 2 项地图故障，综合节能 22.0%",
+    cityTag: "哈尔滨 · 严寒地区",
+    title: "严寒教学楼（地图拓扑纠错）",
+    summary: "自动修复场地邻建自相交错误，重点优化外墙保温与南向得热。",
   },
   guangzhou_compound_selfheal: {
-    badge: "夏热冬暖 · 6 项复合故障自愈",
-    title: "广州 · 教学楼（缺图纸 + 超紧预算）",
-    subtitle: "同时缺少建筑热工属性、地图画歪且预算苛刻，演示 AI 自动识别气候物理上限并给出可行解。",
-    highlight: "触发 6 项跨引擎自动纠错，100% 防幻觉",
+    cityTag: "广州 · 夏热冬暖",
+    title: "南方教学楼（复合约束自愈）",
+    summary: "图纸缺失热工参数且预算受限时，自动识别气候物理上限并输出可行方案。",
   },
 };
-
-const HOW_IT_WORKS = [
-  {
-    step: "01",
-    icon: Building2,
-    title: "读懂建筑图纸",
-    engine: "Revit / IFC4",
-    desc: "自动读取建筑层高、各朝向窗户占比与外墙保温，缺参数时按国标自动补齐。",
-    color: "text-emerald-500 bg-emerald-500/12 border-emerald-500/30",
-  },
-  {
-    step: "02",
-    icon: MapPin,
-    title: "算清高楼遮挡",
-    engine: "QGIS 4.4",
-    desc: "把房子放进真实地图，算清旁边哪栋高楼挡住多少太阳，顺手修好歪斜图形。",
-    color: "text-sky-500 bg-sky-500/12 border-sky-500/30",
-  },
-  {
-    step: "03",
-    icon: Cpu,
-    title: "挑最划算方案",
-    engine: "MATLAB R2025b",
-    desc: "在几十万种窗户/保温/遮阳组合里算出“省钱 vs 省电”菜单，并做 600 次极端天气压测。",
-    color: "text-amber-500 bg-amber-500/12 border-amber-500/30",
-  },
-  {
-    step: "04",
-    icon: ShieldCheck,
-    title: "一键改回图纸",
-    engine: "防幻觉校验 + Revit",
-    desc: "核验每个数字绝不胡编，生成参数补丁，一键高亮并写回 Revit 模型构件。",
-    color: "text-purple-500 bg-purple-500/12 border-purple-500/30",
-  },
-];
 
 export function HomeHub({
   runs,
@@ -90,220 +38,148 @@ export function HomeHub({
   onOpenBenchmark,
 }: HomeHubProps) {
   const firstRunId = runs[0]?.run_id;
-  const fullBench = benchmark?.comparison?.["OmniCIM Full (Self-Heal + Gate)"];
+  const fullRate = benchmark?.comparison?.["OmniCIM Full (Self-Heal + Gate)"]?.success_rate_pct;
 
   return (
-    <div className="mt-6 space-y-8">
-      {/* Hero Banner */}
+    <div className="mx-auto max-w-[1120px] px-6 py-12 sm:py-16 space-y-16">
+      {/* Editorial Warm Hero */}
       <motion.section
-        initial={{ opacity: 0, y: 10 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="surface-card relative overflow-hidden rounded-3xl px-6 py-9 sm:px-10 sm:py-11"
+        transition={{ duration: 0.28 }}
+        className="max-w-2xl space-y-6"
       >
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-sky-500/10 blur-3xl" />
+        <p className="text-xs font-semibold tracking-widest uppercase text-[var(--accent-primary)]">
+          OmniCIM · 建筑节能协同设计工作台
+        </p>
 
-        <div className="relative z-10 max-w-3xl space-y-5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-[var(--accent-emerald)]">
-            <Sparkles className="h-3.5 w-3.5" />
-            AI 建筑节能协同决策助手 · Revit × QGIS × MATLAB 三引擎闭环
-          </div>
+        <h1 className="text-3xl font-bold leading-[1.2] tracking-tight text-[var(--text-primary)] sm:text-5xl">
+          让建筑节能改造，
+          <br />
+          每一笔预算都算得明明白白
+        </h1>
 
-          <h2 className="text-2xl font-extrabold leading-tight tracking-tight text-[var(--text-primary)] sm:text-4xl">
-            给建筑做一次{" "}
-            <span className="bg-gradient-to-r from-emerald-500 to-sky-500 bg-clip-text text-transparent">
-              AI 节能体检
-            </span>
-            <br />
-            算清怎么改造最省电、最省钱
-          </h2>
+        <p className="text-base leading-relaxed text-[var(--text-secondary)]">
+          连接 Revit 图纸、周边场地日照与数值优化求解，帮设计师和甲方在动手改造前，先看清不同窗户、保温与遮阳方案究竟能省多少电、花多少钱。
+        </p>
 
-          <p className="text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-            设计师改造一栋楼时，窗户开多大、保温加多厚、遮阳做多宽，过去要在 Revit、地图软件和计算软件间手工倒腾几天。
-            <strong>OmniCIM</strong> 让你用一句大白话提要求，自动打通三套专业工程软件，给出<strong>省多少钱、省多少度电、极端天气稳不稳</strong>的可视化体检报告。
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            {firstRunId && (
-              <button
-                type="button"
-                onClick={() => onOpenProject(firstRunId)}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-sky-600 px-5 py-3 text-sm font-bold text-white shadow-md hover:opacity-95 cursor-pointer transition-opacity"
-              >
-                <Zap className="h-4 w-4" />
-                立即体验示范楼体检报告
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            )}
-
+        <div className="flex flex-wrap items-center gap-3 pt-2">
+          {firstRunId && (
             <button
               type="button"
-              onClick={onOpenBenchmark}
-              className="elevated-box inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent-sky)] cursor-pointer transition-colors"
+              onClick={() => onOpenProject(firstRunId)}
+              className="btn-warm-primary inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold cursor-pointer"
             >
-              <FlaskConical className="h-4 w-4 text-[var(--accent-sky)]" />
-              查看 AI 评测对比（成功率 {fullBench ? `${fullBench.success_rate_pct.toFixed(0)}%` : "100%"}）
+              打开示范项目
+              <ArrowRight className="h-4 w-4" />
             </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-5 pt-2 text-xs text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-[var(--accent-emerald)]" />
-              100% 真实引擎计算（绝不编造数字）
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-[var(--accent-sky)]" />
-              4 类图纸/地图/预算故障自动修复
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-[var(--accent-amber)]" />
-              支持一键导出 Revit 2024 构件补丁
-            </span>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={onOpenNewTask}
+            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-3 text-sm font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)] cursor-pointer transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            新建建筑分析
+          </button>
+          <button
+            type="button"
+            onClick={onOpenBenchmark}
+            className="px-3 py-3 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            查看评测记录{fullRate ? ` (${fullRate.toFixed(0)}% 通过)` : ""}
+          </button>
         </div>
       </motion.section>
 
-      {/* Project Hub Cards (Normal App Entry) */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
+      {/* Clean Project Portfolio Cards */}
+      <section className="space-y-5">
+        <div className="flex items-end justify-between border-b border-[var(--border-subtle)] pb-3">
           <div>
-            <h3 className="text-lg font-extrabold text-[var(--text-primary)]">
-              选择一栋真实建筑，点进去看人话体检报告
-            </h3>
-            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              每张卡片均由本机 IfcOpenShell + QGIS 4.4 + MATLAB R2025b 真实跑出，点击即可进入完整交互分析页
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">示范建筑项目</h2>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              选择一个真实案例，进入工作台查看改造方案、日照遮挡与具体参数
             </p>
           </div>
+          <span className="text-xs text-[var(--text-muted)]">{runs.length} 个项目</span>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {runs.map((r, idx) => {
-            const story = CASE_STORY[r.run_id];
-            // Estimate annual electricity cost saved for 3780 m2 campus building at 0.82 CNY/kWh
+            const meta = CASE_META[r.run_id];
             const deltaEui = Math.max(0, r.baseline_eui - r.recommended_eui);
-            const annualKwhSaved = Math.round(deltaEui * 3780);
-            const annualMoneyWan = ((annualKwhSaved * 0.82) / 10000).toFixed(2);
+            const annualMoneyWan = ((deltaEui * 3780 * 0.82) / 10000).toFixed(2);
 
             return (
               <motion.button
                 key={r.run_id}
                 type="button"
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: idx * 0.05 }}
+                transition={{ duration: 0.22, delay: idx * 0.05 }}
                 onClick={() => onOpenProject(r.run_id)}
-                className="surface-card group flex flex-col justify-between rounded-2xl p-5 text-left hover:border-[var(--accent-emerald)] cursor-pointer transition-all hover:-translate-y-0.5"
+                className="surface-card group flex flex-col justify-between rounded-2xl p-6 text-left hover:border-[var(--accent-primary)] cursor-pointer transition-all hover:-translate-y-0.5"
               >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full border border-sky-500/35 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-sky)]">
-                      {story?.badge || `${r.city} · 真实分析`}
-                    </span>
-                    <span className="text-xs font-bold text-[var(--accent-emerald)]">
-                      省电 {r.saving_pct.toFixed(1)}%
-                    </span>
+                  <div className="text-xs font-medium text-[var(--accent-primary)]">
+                    {meta?.cityTag || r.city}
                   </div>
-
-                  <div>
-                    <h4 className="text-sm font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-emerald)] transition-colors">
-                      {story?.title || `${r.city} · ${r.building_name}`}
-                    </h4>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                      {story?.subtitle || `基准能耗 ${r.baseline_eui} → 优化后 ${r.recommended_eui} kWh/m²·a`}
-                    </p>
-                  </div>
-
-                  <div className="elevated-box grid grid-cols-2 gap-2 rounded-xl p-2.5 text-xs">
-                    <div>
-                      <div className="text-[10.5px] text-[var(--text-muted)]">估算年省电费</div>
-                      <div className="mt-0.5 font-extrabold text-[var(--accent-emerald)]">
-                        约 ¥{annualMoneyWan} 万/年
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10.5px] text-[var(--text-muted)]">每平米改造投入</div>
-                      <div className="mt-0.5 font-bold text-[var(--text-primary)]">
-                        ¥{r.cost_cny_m2.toFixed(0)} / m²
-                      </div>
-                    </div>
-                  </div>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors">
+                    {meta?.title || `${r.city} · ${r.building_name}`}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {meta?.summary || `基准能耗 ${r.baseline_eui} → 优化后 ${r.recommended_eui} kWh/m²·a`}
+                  </p>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-xs font-semibold text-[var(--accent-sky)]">
-                  <span>进入查看分析报告</span>
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                <div className="mt-6 space-y-4">
+                  <div className="grid grid-cols-2 gap-4 border-t border-[var(--border-subtle)] pt-4">
+                    <div>
+                      <div className="text-[11px] text-[var(--text-muted)]">估算年省电费</div>
+                      <div className="mt-0.5 text-lg font-bold tabular-nums text-[var(--accent-sage)]">
+                        ¥{annualMoneyWan} 万
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-[var(--text-muted)]">节能幅度</div>
+                      <div className="mt-0.5 text-lg font-bold tabular-nums text-[var(--text-primary)]">
+                        {r.saving_pct.toFixed(1)}%
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+                    <span>进入工作台</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </div>
                 </div>
               </motion.button>
             );
           })}
-
-          {/* New Project / Upload Card */}
-          <motion.button
-            type="button"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, delay: runs.length * 0.05 }}
-            onClick={onOpenNewTask}
-            className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-6 text-center hover:border-[var(--accent-sky)] cursor-pointer transition-colors"
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/12 text-[var(--accent-sky)]">
-              <PlusCircle className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="text-sm font-bold text-[var(--text-primary)]">
-                上传图纸 / 发起新体检
-              </div>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                {staticMode
-                  ? "查看如何本地接入自己的 Revit .ifc 模型与实时计算"
-                  : "上传你的 Revit .ifc 与场地 .geojson，实时驱动三引擎计算"}
-              </p>
-            </div>
-          </motion.button>
         </div>
       </section>
 
-      {/* 4-Step How It Works */}
-      <section className="space-y-4">
-        <div>
-          <h3 className="text-lg font-extrabold text-[var(--text-primary)]">
-            它背后是怎么自动干活的？（4 步看懂全链路）
-          </h3>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            不像普通聊天机器人靠猜，每一步都调用真实工业软件算完并互相校核
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {HOW_IT_WORKS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div key={item.step} className="surface-card rounded-2xl p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${item.color}`}>
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <span className="font-mono text-xs font-bold text-[var(--text-muted)]">
-                    STEP {item.step}
-                  </span>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-sm font-bold text-[var(--text-primary)]">{item.title}</h4>
-                  </div>
-                  <div className="mt-0.5 text-[11px] font-semibold text-[var(--accent-sky)]">
-                    {item.engine}
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-                    {item.desc}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      {/* Quiet Editorial 4-Step Strip */}
+      <section className="grid grid-cols-1 gap-6 border-t border-[var(--border-subtle)] pt-10 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          ["01", "读取图纸", "解析 Revit 导出的 IFC 门窗与墙体热工参数，缺失项按规范补全。"],
+          ["02", "周边日照", "通过 QGIS 空间投影与遮挡计算，量化旁边高楼对每个立面的影响。"],
+          ["03", "方案寻优", "调用 MATLAB 求解成本与能耗权衡曲线，并用 600 次天气扰动做压测。"],
+          ["04", "回写模型", "逐项核对计算数据确保真实可溯源，一键导出 Revit 参数更新文件。"],
+        ].map(([num, title, desc]) => (
+          <div key={num} className="space-y-1.5">
+            <div className="font-mono text-xs text-[var(--text-muted)]">{num}</div>
+            <div className="text-sm font-semibold text-[var(--text-primary)]">{title}</div>
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{desc}</p>
+          </div>
+        ))}
       </section>
+
+      {staticMode && (
+        <footer className="text-xs text-[var(--text-muted)]">
+          当前展示基于真实 IfcOpenShell + QGIS 4.4 + MATLAB R2025b 离线运行快照；本地启动服务可上传任意 Revit 模型实时计算。
+        </footer>
+      )}
     </div>
   );
 }

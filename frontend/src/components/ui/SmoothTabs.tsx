@@ -5,7 +5,7 @@ import { cn } from "../../lib/utils";
 export interface TabOption {
   id: string;
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
   badge?: string;
 }
 
@@ -16,19 +16,18 @@ interface SmoothTabsProps {
   className?: string;
 }
 
-/** Spring-animated pill tab bar inspired by Kokonut UI smooth-tab. */
+/** Clean editorial underline tab bar with warm spring indicator. */
 export function SmoothTabs({ tabs, value, onChange, className }: SmoothTabsProps) {
   return (
     <div
       className={cn(
-        "surface-card inline-flex flex-wrap items-center gap-1 rounded-2xl p-1.5",
+        "flex flex-wrap items-center gap-6 border-b border-[var(--border-subtle)]",
         className
       )}
       role="tablist"
     >
       {tabs.map((tab) => {
         const active = tab.id === value;
-        const Icon = tab.icon;
         return (
           <button
             key={tab.id}
@@ -36,32 +35,24 @@ export function SmoothTabs({ tabs, value, onChange, className }: SmoothTabsProps
             aria-selected={active}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "relative flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors cursor-pointer",
+              "relative flex items-center gap-2 pb-3 text-sm font-medium transition-colors cursor-pointer",
               active
-                ? "text-white"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                ? "text-[var(--text-primary)] font-semibold"
+                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             )}
           >
-            {active && (
-              <motion.span
-                layoutId="omnicim-smooth-tab-pill"
-                transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-600 to-sky-600 shadow-sm"
-              />
-            )}
-            <Icon className="relative z-10 h-4 w-4" />
-            <span className="relative z-10">{tab.label}</span>
+            <span>{tab.label}</span>
             {tab.badge && (
-              <span
-                className={cn(
-                  "relative z-10 rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                  active
-                    ? "bg-white/20 text-white"
-                    : "bg-[var(--bg-elevated)] text-[var(--text-muted)] border border-[var(--border-subtle)]"
-                )}
-              >
+              <span className="rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                 {tab.badge}
               </span>
+            )}
+            {active && (
+              <motion.span
+                layoutId="omnicim-underline-tab"
+                transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                className="absolute bottom-[-1px] left-0 right-0 h-[2px] rounded-full bg-[var(--accent-primary)]"
+              />
             )}
           </button>
         );
