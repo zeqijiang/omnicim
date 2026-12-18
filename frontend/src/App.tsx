@@ -5,6 +5,8 @@ import {
   Download,
   FlaskConical,
   Home,
+  LogIn,
+  LogOut,
   Moon,
   Plus,
   Sun,
@@ -22,13 +24,16 @@ import { SmoothTabs, type TabOption } from "./components/ui/SmoothTabs";
 import { AITaskTimeline } from "./components/ui/AITaskTimeline";
 import { SlideToConfirm } from "./components/ui/SlideToConfirm";
 import { InfoTip } from "./components/ui/InfoTip";
+import { AuthPage, type AuthUser } from "./components/AuthPage";
 import { HomeHub } from "./components/HomeHub";
 import { SiteMapSvg } from "./components/SiteMapSvg";
 import { ParetoChartSvg } from "./components/ParetoChartSvg";
 import { CommandPromptDrawer } from "./components/CommandPromptDrawer";
 import { BenchmarkView } from "./components/BenchmarkView";
 
-type AppPage = "home" | "project" | "benchmark";
+type AppPage = "home" | "auth" | "project" | "benchmark";
+
+const AUTH_STORAGE_KEY = "omnicim_auth_v1";
 
 const SHORT_PROJECT_NAME: Record<string, string> = {
   xian_cold_demo: "西安 · 校园教学楼",
@@ -59,10 +64,60 @@ export function App() {
   const [patchBundle, setPatchBundle] = useState<RevitPatchBundle | null>(null);
   const [benchmark, setBenchmark] = useState<BenchmarkSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [authToken, setAuthToken] = useState<string>("");
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
+
+  // Restore saved session on mount
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.user && parsed?.token) {
+          setCurrentUser(parsed.user);
+          setAuthToken(parsed.token);
+        }
+      }
+    } catch {
+      // Ignore malformed storage
+    }
+  }, []);
+
+  const handleAuthSuccess = (user: AuthUser, token: string) => {
+    setCurrentUser(user);
+    setAuthToken(token);
+    try {
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user, token }));
+    } catch {
+      // Ignore storage quota error
+    }
+    if (runs[0]) {
+      handleOpenProject(runs[0].run_id);
+    } else {
+      setPage("home");
+    }
+  };
+
+  const handleLogout = async () => {
+    if (!staticMode && authToken) {
+      fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${authToken}` },
+      }).catch(() => {});
+    }
+    setCurrentUser(null);
+    setAuthToken("");
+    try {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+    setPage("home");
+  };
 
   const loadRunDetail = async (
     runId: string,
@@ -227,6 +282,19 @@ export function App() {
     { id: "records", label: "计算记录" },
   ];
 
+  // PAGE 0: Dedicated Warm Architectural Split-Screen Login / Register Page
+  if (page === "auth") {
+    return (
+      <AuthPage
+        staticMode={staticMode}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+        onBackHome={() => setPage("home")}
+        onAuthSuccess={handleAuthSuccess}
+      />
+    );
+  }
+
   // PAGE 1: Clean Minimal Warm Landing Page
   if (page === "home") {
     return (
@@ -241,7 +309,7 @@ export function App() {
             </span>
           </div>
 
-          <div className="flex items-center gap-5 text-sm">
+          <div className="flex items-center gap-4 text-sm">
             {runs[0] && (
               <button
                 type="button"
@@ -258,6 +326,32 @@ export function App() {
             >
               评测记录
             </button>
+            {currentUser ? (
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[10px] font-bold text-white">
+                    {currentUser.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  {currentUser.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  退出
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPage("auth")}
+                className="btn-warm-ink inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                登录 / 注册
+              </button>
+            )}
             <button
               type="button"
               aria-label="切换深浅主题"
@@ -372,31 +466,68 @@ export function App() {
           </div>
         </div>
 
-        {/* Sidebar Footer */}
-        <div className="mt-4 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 md:mt-0">
-          <button
-            type="button"
-            onClick={() => setPage("benchmark")}
-            className={cn(
-              "inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors",
-              page === "benchmark"
-                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            )}
-          >
-            <FlaskConical className="h-3.5 w-3.5" />
-            精度评测
-          </button>
+        {/* Sidebar Footer: Account + Benchmark + Theme */}
+        <div className="mt-4 space-y-2.5 border-t border-[var(--border-subtle)] pt-3 md:mt-0">
+          {currentUser ? (
+            <div className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[11px] font-bold text-white">
+                  {currentUser.name.slice(0, 1).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                    {currentUser.name}
+                  </div>
+                  <div className="truncate text-[10px] text-[var(--text-muted)]">
+                    {currentUser.role}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="退出登录"
+                className="rounded-lg p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPage("auth")}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)] cursor-pointer transition-colors"
+            >
+              <LogIn className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              登录 / 注册账号
+            </button>
+          )}
 
-          <button
-            type="button"
-            aria-label="切换深浅主题"
-            onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] cursor-pointer"
-            title={theme === "light" ? "切换暖暗色模式" : "切换暖纸浅色模式"}
-          >
-            {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-          </button>
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setPage("benchmark")}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors",
+                page === "benchmark"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              <FlaskConical className="h-3.5 w-3.5" />
+              精度评测
+            </button>
+
+            <button
+              type="button"
+              aria-label="切换深浅主题"
+              onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] cursor-pointer"
+              title={theme === "light" ? "切换暖暗色模式" : "切换暖纸浅色模式"}
+            >
+              {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </aside>
 

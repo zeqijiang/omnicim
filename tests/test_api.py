@@ -52,3 +52,37 @@ def test_api_endpoints_against_existing_run() -> None:
     r_index = client.get("/")
     assert r_index.status_code == 200
     assert "OmniCIM" in r_index.text
+
+
+def test_auth_demo_register_login_and_me() -> None:
+    import uuid
+
+    client = TestClient(app)
+
+    # 1. Built-in demo login
+    r_demo = client.post("/api/auth/demo")
+    assert r_demo.status_code == 200
+    demo_data = r_demo.json()
+    assert demo_data["user"]["email"] == "demo@omnicim.studio"
+    assert demo_data["token"]
+
+    # 2. Verify /api/auth/me with Bearer token
+    r_me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {demo_data['token']}"})
+    assert r_me.status_code == 200
+    assert r_me.json()["user"]["email"] == "demo@omnicim.studio"
+
+    # 3. Register + Login + Logout flow
+    email = f"arch_{uuid.uuid4().hex[:6]}@studio.com"
+    r_reg = client.post("/api/auth/register", json={"email": email, "password": "secret123", "name": "林工"})
+    assert r_reg.status_code == 200
+    assert r_reg.json()["user"]["name"] == "林工"
+
+    r_login = client.post("/api/auth/login", json={"email": email, "password": "secret123"})
+    assert r_login.status_code == 200
+    tok = r_login.json()["token"]
+
+    r_out = client.post("/api/auth/logout", headers={"Authorization": f"Bearer {tok}"})
+    assert r_out.status_code == 200
+
+    r_after = client.get("/api/auth/me", headers={"Authorization": f"Bearer {tok}"})
+    assert r_after.status_code == 401

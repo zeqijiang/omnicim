@@ -10,13 +10,14 @@ from typing import Any, Literal
 
 import geopandas as gpd
 import uvicorn
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from cimopt.agent.state_machine import CIMOptStateMachine
+from cimopt.api.auth import AuthStore
 from cimopt.config import AppConfig
 from cimopt.data_gen.sample_generator import generate_all_samples
 from cimopt.engines.opt_matlab import build_revit_patch_bundle
@@ -42,6 +43,62 @@ app.add_middleware(
 JOBS: dict[str, dict[str, Any]] = {}
 JOBS_LOCK = threading.Lock()
 UPLOADS_DIR = cfg.project_root / "uploads"
+AUTH_STORE = AuthStore(cfg.default_runs_dir / "omnicim_auth.db")
+
+
+class RegisterRequest(BaseModel):
+    email: str
+    password: str
+    name: str = ""
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+def _extract_bearer(authorization: str | None) -> str:
+    if not authorization:
+        return ""
+    if authorization.lower().startswith("bearer "):
+        return authorization[7:].strip()
+    return authorization.strip()
+
+
+@app.post("/api/auth/register")
+def auth_register(req: RegisterRequest) -> dict[str, Any]:
+    try:
+        return AUTH_STORE.register(req.email, req.password, req.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/auth/login")
+def auth_login(req: LoginRequest) -> dict[str, Any]:
+    try:
+        return AUTH_STORE.login(req.email, req.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail=str(exc))
+
+
+@app.post("/api/auth/demo")
+def auth_demo() -> dict[str, Any]:
+    return AUTH_STORE.login_demo()
+
+
+@app.get("/api/auth/me")
+def auth_me(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    token = _extract_bearer(authorization)
+    user = AUTH_STORE.get_user_by_token(token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return {"user": user}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    AUTH_STORE.logout(_extract_bearer(authorization))
+    return {"ok": True}
 
 
 class RunRequest(BaseModel):
