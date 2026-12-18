@@ -6,6 +6,7 @@ from pathlib import Path
 import geopandas as gpd
 
 ROOT = Path(__file__).resolve().parents[1]
+FRONTEND_DIST = ROOT / "frontend" / "dist"
 WEB_DIR = ROOT / "web"
 DOCS_DIR = ROOT / "docs"
 DEMO_DATA = DOCS_DIR / "demo_data"
@@ -18,12 +19,22 @@ def _read_geojson(path: Path) -> dict | None:
 
 
 def build_static_demo() -> None:
+    if DOCS_DIR.exists():
+        shutil.rmtree(DOCS_DIR)
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
     DEMO_DATA.mkdir(parents=True, exist_ok=True)
 
-    # Copy web assets to docs/
-    for fname in ("index.html", "styles.css", "app.js"):
-        shutil.copy2(WEB_DIR / fname, DOCS_DIR / fname)
+    # Prefer built React production bundle (frontend/dist), fallback to legacy web/
+    if FRONTEND_DIST.exists() and (FRONTEND_DIST / "index.html").exists():
+        for item in FRONTEND_DIST.iterdir():
+            dst = DOCS_DIR / item.name
+            if item.is_dir():
+                shutil.copytree(item, dst)
+            else:
+                shutil.copy2(item, dst)
+    else:
+        for fname in ("index.html", "styles.css", "app.js"):
+            shutil.copy2(WEB_DIR / fname, DOCS_DIR / fname)
     # Prevent GitHub Pages Jekyll from ignoring files
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 

@@ -15,7 +15,10 @@ build/
 # Generated runtime artifacts (keep sample configs & benchmark summaries)
 runs/
 data/
+uploads/
 eval/results/bench_*/
+frontend/node_modules/
+frontend/dist/
 *.log
 *.mat
 *.asv

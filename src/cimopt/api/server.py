@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
+import time
 import uuid
 from pathlib import Path
 from typing import Any, Literal
 
 import geopandas as gpd
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -20,11 +23,25 @@ from cimopt.engines.opt_matlab import build_revit_patch_bundle
 from cimopt.schemas.contracts import BimExtractResult, MatlabOptResult, PipelineRunResult
 
 cfg = AppConfig()
-app = FastAPI(title="OmniCIM API", version="0.2.0")
+app = FastAPI(title="OmniCIM API", version="0.3.0")
 
-# In-memory background job status tracker
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# In-memory background job status + SSE event history
 JOBS: dict[str, dict[str, Any]] = {}
 JOBS_LOCK = threading.Lock()
+UPLOADS_DIR = cfg.project_root / "uploads"
 
 
 class RunRequest(BaseModel):
@@ -33,6 +50,7 @@ class RunRequest(BaseModel):
     )
     fault_test: bool = False
     provider: Literal["auto", "openai", "gemini", "mock"] = "mock"
+    upload_id: str | None = None
 
 
 def _load_pipeline_result(run_id: str) -> tuple[Path, dict[str, Any]]:
@@ -60,9 +78,46 @@ def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "service": "OmniCIM",
+        "version": "0.3.0",
+        "features": ["sse_progress", "ifc_geojson_upload", "dynamic_revit_patch", "dual_root_cause_self_heal"],
         "qgis_available": cfg.qgis_process_bat.exists(),
         "matlab_available": cfg.matlab_exe.exists(),
     }
+
+
+@app.post("/api/upload")
+async def upload_models(
+    ifc_file: UploadFile | None = File(default=None),
+    site_file: UploadFile | None = File(default=None),
+    parcel_file: UploadFile | None = File(default=None),
+) -> dict[str, Any]:
+    """Upload user Revit-exported IFC and/or custom GeoJSON site files."""
+    if not any([ifc_file, site_file, parcel_file]):
+        raise HTTPException(status_code=400, detail="Please upload at least one .ifc or .geojson file.")
+
+    upload_id = f"up_{uuid.uuid4().hex[:10]}"
+    target_dir = UPLOADS_DIR / upload_id
+    target_dir.mkdir(parents=True, exist_ok=True)
+    saved: dict[str, str] = {}
+
+    async def _save(uf: UploadFile | None, allowed_ext: tuple[str, ...], key: str, fixed_name: str) -> None:
+        if uf is None or not uf.filename:
+            return
+        ext = Path(uf.filename).suffix.lower()
+        if ext not in allowed_ext:
+            raise HTTPException(status_code=400, detail=f"Invalid extension '{ext}' for {key}; expected {allowed_ext}")
+        content = await uf.read()
+        if len(content) > 50 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail=f"File {uf.filename} exceeds 50MB limit")
+        dst = target_dir / fixed_name
+        dst.write_bytes(content)
+        saved[key] = uf.filename
+
+    await _save(ifc_file, (".ifc",), "ifc", "model.ifc")
+    await _save(site_file, (".geojson", ".json"), "site", "site_buildings.geojson")
+    await _save(parcel_file, (".geojson", ".json"), "parcel", "site_parcel.geojson")
+
+    return {"upload_id": upload_id, "files": saved}
 
 
 @app.get("/api/runs")
@@ -148,6 +203,13 @@ def get_revit_patch(
     return JSONResponse(content=bundle.model_dump(mode="json"), headers=headers)
 
 
+def _append_job_event(job_id: str, event: dict[str, Any]) -> None:
+    with JOBS_LOCK:
+        if job_id in JOBS:
+            event["ts"] = round(time.time(), 2)
+            JOBS[job_id]["events"].append(event)
+
+
 def _execute_run_job(job_id: str, req: RunRequest) -> None:
     try:
         samples = generate_all_samples(cfg.default_data_dir)
@@ -155,25 +217,52 @@ def _execute_run_job(job_id: str, req: RunRequest) -> None:
         site_path = samples["site_buildings_invalid"] if req.fault_test else samples["site_buildings"]
         parcel_path = samples["site_parcel"]
 
+        if req.upload_id:
+            up_dir = (UPLOADS_DIR / req.upload_id).resolve()
+            if str(up_dir).startswith(str(UPLOADS_DIR.resolve())) and up_dir.exists():
+                if (up_dir / "model.ifc").exists():
+                    ifc_path = up_dir / "model.ifc"
+                if (up_dir / "site_buildings.geojson").exists():
+                    site_path = up_dir / "site_buildings.geojson"
+                if (up_dir / "site_parcel.geojson").exists():
+                    parcel_path = up_dir / "site_parcel.geojson"
+
         sm = CIMOptStateMachine(config=cfg, llm_provider=req.provider)
         res: PipelineRunResult = sm.run(
             user_prompt=req.prompt,
             ifc_path=ifc_path,
             site_buildings_geojson=site_path,
             site_parcel_geojson=parcel_path,
+            on_event=lambda ev: _append_job_event(job_id, ev),
         )
         with JOBS_LOCK:
-            JOBS[job_id] = {"job_id": job_id, "status": "completed", "run_id": res.run_id, "error": None}
+            JOBS[job_id]["status"] = "completed"
+            JOBS[job_id]["run_id"] = res.run_id
+            JOBS[job_id]["events"].append(
+                {"type": "job_completed", "status": "completed", "run_id": res.run_id, "message": "全链路闭环执行完成"}
+            )
     except Exception as exc:
         with JOBS_LOCK:
-            JOBS[job_id] = {"job_id": job_id, "status": "failed", "run_id": None, "error": str(exc)}
+            JOBS[job_id]["status"] = "failed"
+            JOBS[job_id]["error"] = str(exc)
+            JOBS[job_id]["events"].append(
+                {"type": "job_failed", "status": "failed", "message": str(exc)}
+            )
 
 
 @app.post("/api/runs")
 def trigger_run(req: RunRequest) -> dict[str, Any]:
     job_id = f"job_{uuid.uuid4().hex[:8]}"
     with JOBS_LOCK:
-        JOBS[job_id] = {"job_id": job_id, "status": "running", "run_id": None, "error": None}
+        JOBS[job_id] = {
+            "job_id": job_id,
+            "status": "running",
+            "run_id": None,
+            "error": None,
+            "events": [
+                {"type": "job_started", "step": "INIT", "status": "running", "message": "任务已入队，正在初始化三引擎状态机..."}
+            ],
+        }
     t = threading.Thread(target=_execute_run_job, args=(job_id, req), daemon=True)
     t.start()
     return {"job_id": job_id, "status": "running"}
@@ -185,7 +274,43 @@ def get_job(job_id: str) -> dict[str, Any]:
         job = JOBS.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
-    return job
+    return {
+        "job_id": job["job_id"],
+        "status": job["status"],
+        "run_id": job["run_id"],
+        "error": job["error"],
+        "event_count": len(job["events"]),
+    }
+
+
+@app.get("/api/jobs/{job_id}/events")
+async def stream_job_events(job_id: str) -> StreamingResponse:
+    """Server-Sent Events (SSE) stream pushing real-time BIM/GIS/MATLAB stage updates."""
+    with JOBS_LOCK:
+        if job_id not in JOBS:
+            raise HTTPException(status_code=404, detail="Job not found")
+
+    async def event_gen():
+        cursor = 0
+        while True:
+            with JOBS_LOCK:
+                job = JOBS.get(job_id)
+                if not job:
+                    break
+                new_events = list(job["events"][cursor:])
+                status = job["status"]
+            for ev in new_events:
+                cursor += 1
+                yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+            if status in ("completed", "failed") and cursor >= len(JOBS[job_id]["events"]):
+                break
+            await asyncio.sleep(0.35)
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
+    )
 
 
 @app.get("/api/benchmark")
@@ -196,9 +321,11 @@ def get_benchmark_summary() -> dict[str, Any]:
     return {"available": True, "summary": json.loads(summary_file.read_text(encoding="utf-8"))}
 
 
-web_dir = cfg.project_root / "web"
-if web_dir.exists():
-    app.mount("/", StaticFiles(directory=str(web_dir), html=True), name="web")
+# Prefer built React production bundle (frontend/dist), fallback to legacy web/
+frontend_dist = cfg.project_root / "frontend" / "dist"
+static_dir = frontend_dist if frontend_dist.exists() else (cfg.project_root / "web")
+if static_dir.exists():
+    app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="web")
 
 
 def main() -> None:

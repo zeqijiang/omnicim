@@ -26,7 +26,10 @@ Natural Language Goal
   3. WGS84 经纬度未投影图层自动识别并调用 `QGIS native:reprojectlayer` 转为当地 UTM 投影坐标系；
   4. MATLAB 严苛预算无可行解（Infeasible）自动松弛冲突约束重算并记录权衡依据；
 - **防幻觉硬校验门禁（Groundedness Gate）**：代码级逐项核对报告中的所有核心工程指标必须 100% 溯源三引擎真实 JSON 输出。
-- **交互式 Web 决策看板**：支持场地建筑/红线交互地图、可点击选型的 Pareto 前沿曲线、600 次 Monte Carlo 分布统计、Agent 轨迹回放、以及**针对任意选中 Pareto 解动态生成并下载 `revit_patch.json`**。
+- **全栈前后端分离工作台（React 19 + TypeScript + Tailwind + Motion ↔ FastAPI SSE）**：
+  - 支持 **深色数字孪生 / 浅色建筑极简** 双主题一键切换与 4 大平滑切换工作台；
+  - 支持拖拽上传真实 Revit `.ifc` 与场地 `.geojson`、通过 **SSE（Server-Sent Events）** 实时流式推送三引擎进度与自修复脉冲；
+  - 内置 **Human-in-the-Loop 滑动审批控件（Slide-to-Confirm）**，点击任意 Pareto 解可动态滚动指标并审批导出对应 `revit_patch.json`。
 - **自动化评测基准（`OmniCIM-Bench`）**：覆盖 5 大中国热工气候区与 4 类注入故障，量化对比基线与完整自修复闭环的成功率、自愈率与节能收益。
 
 ## OmniCIM-Bench 实测结果（Quick N=6，覆盖 5 大中国气候区 + 4 类工程故障）

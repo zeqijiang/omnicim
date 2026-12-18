@@ -38,6 +38,16 @@ def test_api_endpoints_against_existing_run() -> None:
     assert r_plot.status_code == 200
     assert r_plot.headers["content-type"] == "image/png"
 
+    # Test IFC file upload endpoint
+    r_upload = client.post(
+        "/api/upload",
+        files={"ifc_file": ("test_building.ifc", b"ISO-10303-21;\nEND-ISO-10303-21;", "application/octet-stream")},
+    )
+    assert r_upload.status_code == 200
+    up_body = r_upload.json()
+    assert up_body["upload_id"].startswith("up_")
+    assert up_body["files"]["ifc"] == "test_building.ifc"
+
     # Static Web UI served at root
     r_index = client.get("/")
     assert r_index.status_code == 200
